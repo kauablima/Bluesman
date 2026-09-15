@@ -6,7 +6,6 @@ Este documento descreve os requisitos funcionais, não funcionais, regras de neg
 
 > O Bluesman é um sistema voltado para músicos que visa automatizar e economizar o tempo gasto na transcrição de músicas. O foco da aplicação é receber arquivos de áudio e gerar automaticamente uma transcrição em formato de cifra estruturada por compassos. O projeto destina-se exclusivamente ao ambiente Desktop e oferecerá suporte a instrumentos como piano e violão. Além disso, a aplicação contará com ferramentas auxiliares como um afinador integrado em tempo real.
 
----
 
 ## 2. Stack Técnica
 
@@ -20,7 +19,6 @@ A arquitetura foi definida para rodar exclusivamente em ambiente Desktop, utiliz
 | **Workspace / Monorepo** | pnpm + Turborepo |
 | **Armazenamento Local** | SQLite (Recomendado para persistência offline no Desktop) |
 
----
 
 ## 3. Requisitos Funcionais
 
@@ -58,7 +56,6 @@ A arquitetura foi definida para rodar exclusivamente em ambiente Desktop, utiliz
 - **RF24 - Softwares externos:** Indicar plataformas externas de edição e orientar sobre a exportação do Bluesman para elas.
 - **RF25 - Navegação:** Permitir retorno fácil às telas anteriores durante o uso do aplicativo.
 
----
 
 ## 4. Requisitos Não Funcionais
 
@@ -70,7 +67,6 @@ A arquitetura foi definida para rodar exclusivamente em ambiente Desktop, utiliz
 - **RNF06 - Fluxo enxuto:** O usuário deve conseguir obter sua transcrição em, no máximo, 10 cliques, utilizando uma interface com pouco texto e comunicação direta.
 - **RNF07 - Idioma:** Toda a interface deve estar em português do Brasil.
 
----
 
 ## 5. Regras de Negócio
 
@@ -81,7 +77,6 @@ A arquitetura foi definida para rodar exclusivamente em ambiente Desktop, utiliz
 - **RN05 - Comunidade:** Dúvidas de usuários com nível de maestria menor devem ser direcionadas especificamente a usuários de nível mais alto, evitando alocações aleatórias.
 - **RN06 - Funcionamento Offline (Desktop):** Mesmo sem conexão com a internet, o aplicativo Electron deve garantir o acesso ao acervo de transcrições já processadas e salvas localmente.
 
----
 
 ## 6. Fluxos de Interação (Desktop App)
 
