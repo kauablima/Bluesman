@@ -1,6 +1,6 @@
 import bcrypt
-from database import SessionLocal
-from models import Usuario
+from .connection import SessionLocal
+from .models import Usuario
 
 def hash_senha(senha: str) -> str:
     return bcrypt.hashpw(senha.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
