@@ -1,0 +1,10 @@
+from fastapi import FastAPI
+from .database.connection import engine
+from .database.models import Base
+from .models.user import router as user_router
+
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="Bluesman API", version="1.0.0")
+
+app.include_router(user_router)
