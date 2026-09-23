@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import logo from '../assets/logo.png'
 
 function WelcomePage(): React.JSX.Element {
   return (
@@ -6,7 +7,7 @@ function WelcomePage(): React.JSX.Element {
       <div className="card">
         {/* Logo */}
         <div className="bluesman-logo">
-          <span className="big-b">B</span>luesman
+           <img src={logo} alt="Bluesman" className="logo-img" />
         </div>
 
         {/* Tagline */}

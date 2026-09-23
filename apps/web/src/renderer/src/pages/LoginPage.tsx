@@ -1,6 +1,7 @@
 import { authService } from '@renderer/service/api'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import logo from '../assets/logo.png'
 
 function LoginPage(): React.JSX.Element {
   const navigate = useNavigate()
@@ -49,8 +50,8 @@ function LoginPage(): React.JSX.Element {
     <div className="page">
       <div className="card">
         {/* Logo pequena */}
-        <div className="bluesman-logo" style={{ fontSize: 42, marginBottom: 8 }}>
-          <span className="big-b" style={{ fontSize: 56 }}>B</span>luesman
+        <div className="bluesman-logo" style={{ marginBottom: 8 }}>
+          <img src={logo} alt="Bluesman" className="logo-img" style={{ width: 140 }} />
         </div>
 
         <h1 className="page-title">Bem-vindo de volta</h1>
