@@ -21,9 +21,25 @@ function LoginPage(): React.JSX.Element {
       localStorage.setItem('@Bluesman:token', data.access_token)
       navigate('/dashboard')
     } catch (err: any) {
-      // Erro da API (401, 409, etc.) vem em err.response.data.detail
       const detail = err?.response?.data?.detail
-      setErro(detail ?? 'Não foi possível conectar à API. Certifique-se que ela está rodando.')
+
+      if (Array.isArray(detail)) {
+        const mensagem = detail
+          .map((item: any) => {
+            if (item.type === 'value_error') {
+              return 'Informe um e-mail válido.'
+            }
+
+            return item.msg
+          })
+          .join(' ')
+
+        setErro(mensagem)
+      } else if (typeof detail === 'string') {
+        setErro(detail)
+      } else {
+        setErro('Não foi possível conectar à API. Certifique-se que ela está rodando.')
+      }
     } finally {
       setLoading(false)
     }
