@@ -1,0 +1,65 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+import bcrypt
+
+from ..database.models import Usuario
+from ..depedencies import get_db
+from ..schemas.userSchema import LoginRequest, RegisterRequest, TokenResponse
+from ..core.security import verificar_senha, criar_access_token
+
+router = APIRouter(prefix="/auth", tags=["Autenticação"])
+
+@router.post("/login", response_model=TokenResponse)
+def login(dados: LoginRequest, db: Session = Depends(get_db)):
+    # 1. Busca usuário pelo e-mail
+    usuario = db.query(Usuario).filter(Usuario.email == dados.email).first()
+
+    # 2. Valida existência e compara o hash da senha
+    if not usuario or not verificar_senha(dados.senha, usuario.senha_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="E-mail ou senha incorretos."
+        )
+
+    # 3. Gera o token JWT inserindo o id do usuário como 'sub' (subject)
+    access_token = criar_access_token(dados={"sub": usuario.id_usuario, "email": usuario.email})
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "usuario": usuario
+    }
+
+@router.post("/register", response_model=TokenResponse)
+def register(dados: RegisterRequest, db: Session = Depends(get_db)):
+    # 1. Verifica se e-mail já está cadastrado
+    existente = db.query(Usuario).filter(Usuario.email == dados.email).first()
+    if existente:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="E-mail já cadastrado."
+        )
+
+    # 2. Gera o hash da senha
+    senha_hash = bcrypt.hashpw(dados.senha.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+    # 3. Cria e salva o novo usuário
+    novo_usuario = Usuario(
+        nome=dados.nome,
+        email=dados.email,
+        senha_hash=senha_hash,
+        instrumento_principal=dados.instrumento_principal,
+        nivel_maestria=dados.nivel_maestria,
+    )
+    db.add(novo_usuario)
+    db.commit()
+    db.refresh(novo_usuario)
+
+    # 4. Retorna token já logado
+    access_token = criar_access_token(dados={"sub": novo_usuario.id_usuario, "email": novo_usuario.email})
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "usuario": novo_usuario
+    }

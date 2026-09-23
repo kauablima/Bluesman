@@ -1,10 +1,11 @@
 {
-  "name": "api",
+  "name": "@Bluesman/api",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "venv\\Scripts\\uvicorn main:app --reload --port 8000",
+    "install:py": "pip install -r requirements.txt"
   },
   "keywords": [],
   "author": "",
