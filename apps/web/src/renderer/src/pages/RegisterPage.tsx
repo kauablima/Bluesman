@@ -80,7 +80,7 @@ function RegisterPage(): React.JSX.Element {
           {erro && <div className="alert alert-error">{erro}</div>}
 
           <div className="form-group">
-            <label className="form-label" htmlFor="reg-nome">Nome</label>
+            <label className="form-label" htmlFor="reg-nome">Nome <span className="required-mark">*</span></label>
             <input
               id="reg-nome"
               name="nome"
@@ -95,7 +95,7 @@ function RegisterPage(): React.JSX.Element {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="reg-email">E-mail</label>
+            <label className="form-label" htmlFor="reg-email">E-mail <span className="required-mark">*</span></label>
             <input
               id="reg-email"
               name="email"
@@ -110,7 +110,7 @@ function RegisterPage(): React.JSX.Element {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="reg-senha">Senha</label>
+            <label className="form-label" htmlFor="reg-senha">Senha <span className="required-mark">*</span></label>
             <input
               id="reg-senha"
               name="senha"
@@ -127,7 +127,7 @@ function RegisterPage(): React.JSX.Element {
 
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="reg-instrumento">Instrumento</label>
+              <label className="form-label" htmlFor="reg-instrumento">Instrumento <span className="required-mark">*</span></label>
               <select
                 id="reg-instrumento"
                 name="instrumento_principal"
@@ -144,7 +144,7 @@ function RegisterPage(): React.JSX.Element {
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="reg-nivel">Nível</label>
+              <label className="form-label" htmlFor="reg-nivel">Nível <span className="required-mark">*</span></label>
               <select
                 id="reg-nivel"
                 name="nivel_maestria"

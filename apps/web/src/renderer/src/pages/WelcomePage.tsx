@@ -30,15 +30,17 @@ function WelcomePage(): React.JSX.Element {
         {/* Divider */}
         <div className="divider" />
 
-        {/* Botões */}
+        {/* Botão de Login */}
         <div className="btn-row">
-          <Link to="/register" className="btn btn-primary" id="btn-criar-conta">
-            Criar Conta
-          </Link>
-          <Link to="/login" className="btn btn-ghost" id="btn-fazer-login">
+          <Link to="/login" className="btn btn-primary btn-lg" id="btn-fazer-login">
             Fazer Login
           </Link>
         </div>
+
+        {/* Link de cadastro */}
+        <p className="signup-hint">
+          Não tem conta? <Link to="/register" id="link-criar-conta">Crie já</Link>
+        </p>
       </div>
     </div>
   )
