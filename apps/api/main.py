@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from .database.connection import engine
 from .database.models import Base
 from .models.user import router as user_router
+from .models.faixa import router as faixa_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -17,3 +18,4 @@ app.add_middleware(
 )
 
 app.include_router(user_router)
+app.include_router(faixa_router)
