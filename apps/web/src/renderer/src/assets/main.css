@@ -378,3 +378,178 @@ html, body {
     grid-template-columns: 1fr;
   }
 }
+/* ===========================
+   PÁGINA INSTITUCIONAL
+   =========================== */
+
+.institucional-page {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 48px 40px 64px;
+}
+
+.institucional-intro {
+  margin-bottom: 40px;
+}
+
+.institucional-intro h1,
+.institucional-status h2,
+.institucional-plans h2 {
+  color: var(--text-primary);
+  font-weight: 800;
+}
+
+.institucional-intro h1 {
+  font-size: 36px;
+  margin-bottom: 20px;
+}
+
+.institucional-intro > p {
+  font-size: 18px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: 22px;
+  max-width: 960px;
+}
+
+.institucional-highlight {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  max-width: 1000px;
+}
+
+.institucional-highlight p {
+  color: var(--text-primary);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.institucional-status,
+.institucional-plans {
+  margin-top: 44px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.status-badge-filled {
+  background: var(--yellow);
+  color: #111;
+}
+
+.status-badge-outline {
+  color: var(--yellow);
+  border: 1px solid var(--yellow);
+  background: transparent;
+}
+
+.institucional-status h2,
+.institucional-plans h2 {
+  font-size: 28px;
+  margin-bottom: 4px;
+}
+
+.section-description {
+  color: var(--text-secondary);
+  font-size: 16px;
+  margin-bottom: 18px;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 22px;
+}
+
+.feature-card,
+.plan-card {
+  background: linear-gradient(
+    145deg,
+    var(--bg-elevated),
+    var(--bg-card)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  min-height: 150px;
+}
+
+.feature-card h3,
+.plan-card h3 {
+  color: var(--text-primary);
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.feature-card p {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.plan-card {
+  min-height: 220px;
+}
+
+.plan-card strong {
+  display: block;
+  font-size: 24px;
+  line-height: 1.2;
+  margin-top: 4px;
+}
+
+.plan-card > span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.plan-card ul {
+  padding-left: 22px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+@media (max-width: 950px) {
+  .feature-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .institucional-page {
+    padding: 32px 20px 48px;
+  }
+
+  .feature-grid,
+  .plans-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .institucional-intro h1 {
+    font-size: 30px;
+  }
+
+  .institucional-intro > p {
+    font-size: 16px;
+  }
+}
