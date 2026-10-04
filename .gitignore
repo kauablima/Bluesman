@@ -1,0 +1,7 @@
+node_modules/
+bluesman.db
+apps/api/.venv/
+apps/api/__pycache__/
+out/
+dist/
+.vite/
