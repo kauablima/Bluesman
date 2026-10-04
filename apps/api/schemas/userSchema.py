@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr
-
+from typing import Optional
 class LoginRequest(BaseModel):
     email: EmailStr
     senha: str
@@ -25,3 +25,7 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     usuario: UsuarioResponse
+
+class PerfilUpdateRequest(BaseModel):
+    email: Optional[EmailStr] = None
+    senha: Optional[str] = None
