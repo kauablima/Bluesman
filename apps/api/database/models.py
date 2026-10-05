@@ -1,6 +1,8 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .connection import Base
+
 
 class Usuario(Base):
     __tablename__ = "usuarios"
@@ -12,6 +14,9 @@ class Usuario(Base):
     instrumento_principal = Column(String(100), nullable=False)
     nivel_maestria = Column(String(50), nullable=False)
 
+    faixas = relationship("Faixa", back_populates="usuario")
+
+
 class Faixa(Base):
     __tablename__ = "faixas"
 
@@ -22,3 +27,5 @@ class Faixa(Base):
     formato = Column(String(10), nullable=False)
     status = Column(String(30), nullable=False, default="enviado")
     criado_em = Column(DateTime(timezone=True), server_default=func.now())
+
+    usuario = relationship("Usuario", back_populates="faixas")
