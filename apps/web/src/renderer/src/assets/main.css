@@ -191,6 +191,35 @@ html, body {
   padding: 15px 32px;
 }
 
+.btn-lg {
+  padding: 16px 40px;
+  font-size: 17px;
+}
+
+.signup-hint {
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-align: center;
+  margin-top: 20px;
+}
+
+.signup-hint a {
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.2s;
+}
+
+.signup-hint a:hover {
+  color: var(--text-primary);
+}
+
+.required-mark {
+  color: var(--yellow);
+  font-weight: 700;
+}
+
 /* ===========================
    FORMS
    =========================== */
