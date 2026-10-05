@@ -5,6 +5,7 @@ import RegisterPage from './pages/RegisterPage'
 import DashboardPage from './pages/DashboardPage'
 import UploadPage from './pages/UploadPage'
 import InstitucionalPage from './pages/InstitucionalPage'
+import UploadLayout from './pages/UploadLayout'
 
 function App(): React.JSX.Element {
   return (
@@ -16,7 +17,7 @@ function App(): React.JSX.Element {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/institucional" element={<InstitucionalPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
-        <Route path="/upload" element={<UploadPage />} />
+        <Route path="/upload" element={<UploadLayout><UploadPage /></UploadLayout>} />
       </Routes>
     </HashRouter>
   )

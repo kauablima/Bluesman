@@ -1,4 +1,18 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+@font-face {
+  font-family: 'SF Pro Display';
+  src: url('./fonts/SFPRODISPLAYBOLD.OTF') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'SF Pro Display';
+  src: url('./fonts/SFPRODISPLAYREGULAR.OTF') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+}
 
 /* ===========================
    DESIGN SYSTEM — BLUESMAN
@@ -10,22 +24,34 @@
 }
 
 :root {
-  --yellow: #FFD600;
-  --yellow-hover: #FFE033;
-  --yellow-dark: #C9A800;
-  --bg: #0D0D0D;
-  --bg-card: #161616;
-  --bg-elevated: #1E1E1E;
-  --border: rgba(255, 255, 255, 0.08);
-  --text-primary: #F5F5F5;
-  --text-secondary: rgba(245, 245, 245, 0.65);
-  --text-muted: rgba(245, 245, 245, 0.35);
+  /* Paleta original do Bluesman */
+  --color-amarelo-principal: #FFDE21;
+  --color-preto-fundo: #000000;
+  --color-cinza-escuro-1: #1A1A1A;
+  --color-cinza-escuro-2: #2C2C2C;
+  --color-cinza-escuro-3: #3A3A3A;
+  --color-cinza-medio: #555555;
+  --color-cinza-claro: #888888;
+  --color-branco: #FFFFFF;
+
+  /* Nomes usados pelas telas do desktop, apontando para a paleta acima */
+  --yellow: var(--color-amarelo-principal);
+  --yellow-hover: #FFE55C;
+  --yellow-dark: #C9AC00;
+  --bg: var(--color-preto-fundo);
+  --bg-card: var(--color-cinza-escuro-1);
+  --bg-elevated: var(--color-cinza-escuro-2);
+  --border: var(--color-cinza-escuro-3);
+  --text-primary: var(--color-branco);
+  --text-secondary: var(--color-cinza-claro);
+  --text-muted: var(--color-cinza-medio);
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 20px;
   --radius-pill: 999px;
-  --font: 'Outfit', system-ui, sans-serif;
-  --shadow-yellow: 0 0 40px rgba(255, 214, 0, 0.18);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+  --shadow-yellow: 0 0 40px rgba(255, 222, 33, 0.18);
   --transition: all 0.2s ease;
 }
 
@@ -39,6 +65,10 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
+}
+
+h1, h2, .page-title, .tagline, .font-display {
+  font-family: var(--font-display);
 }
 
 #root {
@@ -96,8 +126,8 @@ html, body {
 }
 
 @keyframes logoGlow {
-  from { text-shadow: 0 0 20px rgba(255, 214, 0, 0.2); }
-  to   { text-shadow: 0 0 60px rgba(255, 214, 0, 0.5), 0 0 120px rgba(255, 214, 0, 0.15); }
+  from { text-shadow: 0 0 20px rgba(255, 222, 33, 0.2); }
+  to   { text-shadow: 0 0 60px rgba(255, 222, 33, 0.5), 0 0 120px rgba(255, 222, 33, 0.15); }
 }
 
 /* ===========================
@@ -163,7 +193,7 @@ html, body {
 .btn-primary:hover {
   background: var(--yellow-hover);
   transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(255, 214, 0, 0.3);
+  box-shadow: 0 8px 24px rgba(255, 222, 33, 0.3);
 }
 
 .btn-primary:active {
@@ -267,7 +297,7 @@ html, body {
 .form-input:focus,
 .form-select:focus {
   border-color: var(--yellow);
-  box-shadow: 0 0 0 3px rgba(255, 214, 0, 0.12);
+  box-shadow: 0 0 0 3px rgba(255, 222, 33, 0.12);
 }
 
 .form-select option {
@@ -438,7 +468,7 @@ html, body {
 
 .upload-dropzone {
   min-height: 260px;
-  border: 2px dashed rgba(255, 214, 0, 0.45);
+  border: 2px dashed rgba(255, 222, 33, 0.45);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
   display: flex;
@@ -459,8 +489,8 @@ html, body {
 
 .upload-dropzone-active {
   border-color: var(--yellow);
-  background: rgba(255, 214, 0, 0.06);
-  box-shadow: 0 0 0 4px rgba(255, 214, 0, 0.08);
+  background: rgba(255, 222, 33, 0.06);
+  box-shadow: 0 0 0 4px rgba(255, 222, 33, 0.08);
 }
 
 .upload-dropzone h2 {
