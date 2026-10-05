@@ -14,6 +14,7 @@ router = APIRouter(prefix="/faixas", tags=["Faixas"])
 UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 FORMATOS_PERMITIDOS = {"mp3", "wav"}
 INSTRUMENTOS = {"violao": "violão", "piano": "piano"}
+MAX_ARQUIVOS = 5
 
 
 @router.get("", response_model=List[FaixaResponse])
@@ -39,14 +40,23 @@ async def enviar_faixas(
     if instrumento not in INSTRUMENTOS:
         raise HTTPException(status_code=400, detail="Instrumento inválido. Use violao ou piano.")
 
-    # Valida tudo antes de gravar qualquer arquivo
-    for arquivo in arquivos:
-        formato = Path(arquivo.filename or "").suffix.lower().lstrip(".")
-        if formato not in FORMATOS_PERMITIDOS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Formato não suportado: {arquivo.filename}. Use MP3 ou WAV."
-            )
+    if len(arquivos) > MAX_ARQUIVOS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Máximo de {MAX_ARQUIVOS} arquivos por envio. Você enviou {len(arquivos)}."
+        )
+
+    # Valida todos os arquivos antes de gravar qualquer um e informa quais falharam
+    invalidos = [
+        arquivo.filename or "(sem nome)"
+        for arquivo in arquivos
+        if Path(arquivo.filename or "").suffix.lower().lstrip(".") not in FORMATOS_PERMITIDOS
+    ]
+    if invalidos:
+        raise HTTPException(
+            status_code=400,
+            detail="Formato não suportado (use MP3 ou WAV): " + ", ".join(invalidos)
+        )
 
     pasta = UPLOAD_DIR / str(usuario_atual.id_usuario)
     pasta.mkdir(parents=True, exist_ok=True)

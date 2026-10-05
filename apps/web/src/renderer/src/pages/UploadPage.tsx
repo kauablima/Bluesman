@@ -16,6 +16,8 @@ const INSTRUMENTOS = [
   }
 ]
 
+const MAX_ARQUIVOS = 5
+
 function UploadPage(): React.JSX.Element {
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -27,11 +29,14 @@ function UploadPage(): React.JSX.Element {
   const [showModal, setShowModal] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState('')
 
   function handleFiles(newFiles: FileList | null): void {
     if (!newFiles) return
     const validos = Array.from(newFiles).filter((f) => /\.(mp3|wav)$/i.test(f.name))
-    setFiles((atuais) => [...atuais, ...validos])
+    const total = [...files, ...validos]
+    setAviso(total.length > MAX_ARQUIVOS ? `Máximo de ${MAX_ARQUIVOS} arquivos por envio.` : '')
+    setFiles(total.slice(0, MAX_ARQUIVOS))
   }
 
   function handleRemoveFile(indexToRemove: number): void {
@@ -64,7 +69,8 @@ function UploadPage(): React.JSX.Element {
       navigate('/dashboard')
     } catch (e) {
       console.error('Erro ao enviar arquivos:', (e as { response?: { data?: unknown } }).response?.data ?? e)
-      setErro('Erro ao enviar os arquivos. Tente novamente.')
+      const detail = (e as { response?: { data?: { detail?: unknown } } }).response?.data?.detail
+      setErro(typeof detail === 'string' ? detail : 'Erro ao enviar os arquivos. Tente novamente.')
       setIsSending(false)
     }
   }
@@ -106,6 +112,12 @@ function UploadPage(): React.JSX.Element {
             <span className="dropzone-text">Envie ou selecione seu arquivo de áudio aqui</span>
             <span className="dropzone-subtext">Arquivos suportados: MP3, WAV</span>
           </div>
+
+          {aviso && (
+            <p className="up-modal-erro" style={{ marginTop: '1rem' }}>
+              {aviso}
+            </p>
+          )}
 
           {files.length > 0 && (
             <div className="up-files">
