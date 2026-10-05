@@ -1,6 +1,29 @@
-function InstitucionalPage(): React.JSX.Element {
+import { useNavigate } from 'react-router-dom'
+
+function InstitucionalPage({ embedded = false }: { embedded?: boolean }): React.JSX.Element {
+  const navigate = useNavigate()
+
   return (
     <main className="institucional-page">
+      {!embedded && (
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+        style={{
+          background: 'transparent',
+          border: 'none',
+          color: 'var(--color-cinza-claro)',
+          cursor: 'pointer',
+          fontSize: '14px',
+          fontWeight: 700,
+          padding: 0,
+          marginBottom: '1.5rem'
+        }}
+      >
+        ← Voltar
+      </button>
+      )}
+
       <section className="institucional-intro">
         <h1>Saiba Mais</h1>
 

@@ -180,7 +180,7 @@
 
 /* Lista: ARQUIVO, INSTRUMENTO, FORMATO, STATUS, DATA */
 .score-grid-layout.faixa-cols {
-  grid-template-columns: 3fr 2fr 1fr 1fr 1fr;
+  grid-template-columns: 3fr 2fr 1fr 1fr 1fr 90px;
 }
 
 /* =========================================
