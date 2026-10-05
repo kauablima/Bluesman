@@ -30,6 +30,7 @@ function UploadPage(): React.JSX.Element {
   const [isSending, setIsSending] = useState(false)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+  const [concluido, setConcluido] = useState(false)
 
   function handleFiles(newFiles: FileList | null): void {
     if (!newFiles) return
@@ -66,7 +67,9 @@ function UploadPage(): React.JSX.Element {
       await api.post('/faixas/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       })
-      navigate('/dashboard')
+      setShowModal(false)
+      setIsSending(false)
+      setConcluido(true)
     } catch (e) {
       console.error('Erro ao enviar arquivos:', (e as { response?: { data?: unknown } }).response?.data ?? e)
       const detail = (e as { response?: { data?: { detail?: unknown } } }).response?.data?.detail
@@ -204,6 +207,24 @@ function UploadPage(): React.JSX.Element {
               onClick={confirmar}
             >
               {isSending ? 'Enviando...' : 'Ok'}
+            </button>
+          </div>
+        </div>
+      )}
+      {concluido && (
+        <div className="loading-overlay">
+          <div className="up-modal">
+            <h2 className="font-display up-modal-title">Transcrição em construção</h2>
+            <p style={{ color: 'var(--color-cinza-claro)', fontSize: '14px', marginBottom: '1.5rem' }}>
+              A partir daqui você veria a cifra transcrita do seu áudio, mas essa tela ainda está
+              em construção. Suas faixas já estão salvas na página inicial.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-full"
+              onClick={() => navigate('/dashboard')}
+            >
+              Ok
             </button>
           </div>
         </div>

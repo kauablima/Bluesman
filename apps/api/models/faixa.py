@@ -83,3 +83,24 @@ async def enviar_faixas(
     for faixa in criadas:
         db.refresh(faixa)
     return criadas
+
+
+@router.delete("/{id_faixa}", status_code=204)
+def deletar_faixa(
+    id_faixa: int,
+    usuario_atual: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    faixa = (
+        db.query(Faixa)
+        .filter(Faixa.id_faixa == id_faixa, Faixa.id_usuario == usuario_atual.id_usuario)
+        .first()
+    )
+    if not faixa:
+        raise HTTPException(status_code=404, detail="Faixa não encontrada.")
+
+    caminho = Path(faixa.caminho_arquivo)
+    db.delete(faixa)
+    db.commit()
+    # Remove o arquivo do disco depois de apagar o registro
+    caminho.unlink(missing_ok=True)

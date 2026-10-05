@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../service/api'
 import logo from '../assets/logo.png'
 import '../assets/dashboard.css'
+import '../assets/upload.css'
 
 interface Faixa {
   id_faixa: number
@@ -16,6 +17,26 @@ interface Faixa {
 function DashboardPage(): React.JSX.Element {
   const [scores, setScores] = useState<Faixa[]>([])
   const navigate = useNavigate()
+  const [paraExcluir, setParaExcluir] = useState<Faixa | null>(null)
+  const [excluindo, setExcluindo] = useState(false)
+  const [avisoCifra, setAvisoCifra] = useState<Faixa | null>(null)
+  const [erroExcluir, setErroExcluir] = useState('')
+
+  const excluirFaixa = async (): Promise<void> => {
+    if (!paraExcluir) return
+    setExcluindo(true)
+    setErroExcluir('')
+    try {
+      await api.delete(`/faixas/${paraExcluir.id_faixa}`)
+      setScores((atuais) => atuais.filter((f) => f.id_faixa !== paraExcluir.id_faixa))
+      setParaExcluir(null)
+    } catch (error) {
+      console.error('Erro ao excluir faixa:', error)
+      setErroExcluir('Erro ao excluir a faixa. Tente novamente.')
+    } finally {
+      setExcluindo(false)
+    }
+  }
 
   // Nome do usuário logado
   const [userName, setUserName] = useState('')
@@ -123,11 +144,16 @@ function DashboardPage(): React.JSX.Element {
             <div>FORMATO</div>
             <div>STATUS</div>
             <div>DATA</div>
+            <div></div>
           </div>
 
           {/* Linhas da Lista */}
           {scores.map((score) => (
-            <div key={score.id_faixa} className="score-grid-layout faixa-cols score-row">
+            <div
+              key={score.id_faixa}
+              className="score-grid-layout faixa-cols score-row"
+              onClick={() => setAvisoCifra(score)}
+            >
               <div className="score-title-col">
                 <div
                   className="score-thumb"
@@ -153,6 +179,20 @@ function DashboardPage(): React.JSX.Element {
                 {score.status}
               </div>
               <div className="score-subtext">{formatarData(score.criado_em)}</div>
+              <div style={{ textAlign: 'right' }}>
+                <button
+                  type="button"
+                  className="up-file-remove"
+                  style={{ color: '#ff6b6b' }}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setErroExcluir('')
+                    setParaExcluir(score)
+                  }}
+                >
+                  Excluir
+                </button>
+              </div>
             </div>
           ))}
 
@@ -170,6 +210,61 @@ function DashboardPage(): React.JSX.Element {
           )}
         </section>
       </main>
+
+      {paraExcluir && (
+        <div className="loading-overlay">
+          <div className="up-modal">
+            <h2 className="font-display up-modal-title">Excluir faixa?</h2>
+            <p style={{ color: 'var(--color-cinza-claro)', fontSize: '14px', marginBottom: '1.5rem' }}>
+              {paraExcluir.nome_arquivo} será excluída. Essa ação não pode ser desfeita.
+            </p>
+            {erroExcluir && <p className="up-modal-erro">{erroExcluir}</p>}
+            <div style={{ display: 'flex', gap: '1rem' }}>
+              <button
+                type="button"
+                className="btn btn-full"
+                style={{
+                  background: 'transparent',
+                  border: '2px solid var(--color-cinza-escuro-3)',
+                  color: 'var(--color-branco)'
+                }}
+                disabled={excluindo}
+                onClick={() => setParaExcluir(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn-full"
+                style={{ background: '#e5484d', border: 'none', color: '#fff' }}
+                disabled={excluindo}
+                onClick={excluirFaixa}
+              >
+                {excluindo ? 'Excluindo...' : 'Excluir'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {avisoCifra && (
+        <div className="loading-overlay">
+          <div className="up-modal">
+            <h2 className="font-display up-modal-title">Transcrição em construção</h2>
+            <p style={{ color: 'var(--color-cinza-claro)', fontSize: '14px', marginBottom: '1.5rem' }}>
+              Ao clicar em {avisoCifra.nome_arquivo.replace(/\.[^/.]+$/, '')} você veria a tela com a
+              cifra transcrita, mas ela ainda está em construção.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-full"
+              onClick={() => setAvisoCifra(null)}
+            >
+              Ok
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
