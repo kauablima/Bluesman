@@ -1,33 +1,41 @@
 import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api } from '../service/api'
+import '../assets/upload.css'
+
+const INSTRUMENTOS = [
+  {
+    nome: 'Violão',
+    valor: 'violao',
+    foto: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&w=400&q=80'
+  },
+  {
+    nome: 'Piano',
+    valor: 'piano',
+    foto: 'https://images.unsplash.com/photo-1552422535-c45813c61732?auto=format&fit=crop&w=400&q=80'
+  }
+]
 
 function UploadPage(): React.JSX.Element {
+  const navigate = useNavigate()
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const [step, setStep] = useState<1 | 2>(1)
   const [files, setFiles] = useState<File[]>([])
   const [isDragging, setIsDragging] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
-
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [instrumento, setInstrumento] = useState<(typeof INSTRUMENTOS)[number] | null>(null)
+  const [showModal, setShowModal] = useState(false)
+  const [isSending, setIsSending] = useState(false)
+  const [erro, setErro] = useState('')
 
   function handleFiles(newFiles: FileList | null): void {
     if (!newFiles) return
-
-    const selectedFiles = Array.from(newFiles)
-
-    setFiles((currentFiles) => [...currentFiles, ...selectedFiles])
+    const validos = Array.from(newFiles).filter((f) => /\.(mp3|wav)$/i.test(f.name))
+    setFiles((atuais) => [...atuais, ...validos])
   }
 
   function handleRemoveFile(indexToRemove: number): void {
-    setFiles((currentFiles) =>
-      currentFiles.filter((_, index) => index !== indexToRemove)
-    )
-  }
-
-  function handleDragOver(event: React.DragEvent<HTMLDivElement>): void {
-    event.preventDefault()
-    setIsDragging(true)
-  }
-
-  function handleDragLeave(): void {
-    setIsDragging(false)
+    setFiles((atuais) => atuais.filter((_, i) => i !== indexToRemove))
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>): void {
@@ -36,90 +44,159 @@ function UploadPage(): React.JSX.Element {
     handleFiles(event.dataTransfer.files)
   }
 
-  function handleUpload(): void {
-    if (files.length === 0) return
+  function escolherInstrumento(inst: (typeof INSTRUMENTOS)[number]): void {
+    setInstrumento(inst)
+    setShowModal(true)
+  }
 
-    setIsUploading(true)
-
-    setTimeout(() => {
-      setIsUploading(false)
-    }, 1500)
+  // Ao clicar em Ok: envia os arquivos e volta para a home
+  async function confirmar(): Promise<void> {
+    if (!instrumento) return
+    setIsSending(true)
+    setErro('')
+    try {
+      const formData = new FormData()
+      files.forEach((f) => formData.append('arquivos', f))
+      formData.append('instrumento', instrumento.valor)
+      await api.post('/faixas/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+      navigate('/dashboard')
+    } catch (e) {
+      console.error('Erro ao enviar arquivos:', (e as { response?: { data?: unknown } }).response?.data ?? e)
+      setErro('Erro ao enviar os arquivos. Tente novamente.')
+      setIsSending(false)
+    }
   }
 
   return (
-    <main className="upload-page">
-      <section className="upload-container">
-        <div className="upload-header">
-          <h1>Nova Escrita</h1>
-          <p>
-            Envie seus arquivos de áudio para começar uma nova transcrição.
-          </p>
-        </div>
+    <>
+      {step === 1 && (
+        <>
+          <header className="newscore-header">
+            <h1 className="newscore-title font-display">Nova Escrita</h1>
+            <p className="newscore-subtitle">Gere partituras em poucos cliques</p>
+          </header>
+          <div className="newscore-divider"></div>
 
-        <div
-          className={`upload-dropzone ${isDragging ? 'upload-dropzone-active' : ''}`}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          onClick={() => inputRef.current?.click()}
-        >
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".mp3,.wav,audio/mpeg,audio/wav"
-            multiple
-            hidden
-            onChange={(event) => handleFiles(event.target.files)}
-          />
+          <div
+            className={`dropzone-area ${isDragging ? 'active' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setIsDragging(true)
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            onClick={() => inputRef.current?.click()}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".mp3,.wav,audio/mpeg,audio/wav"
+              multiple
+              hidden
+              onChange={(e) => {
+                handleFiles(e.target.files)
+                e.target.value = ''
+              }}
+            />
+            <div className="dropzone-icon-wrapper">
+              <span className="dropzone-icon">+</span>
+            </div>
+            <span className="dropzone-text">Envie ou selecione seu arquivo de áudio aqui</span>
+            <span className="dropzone-subtext">Arquivos suportados: MP3, WAV</span>
+          </div>
 
-          <h2>Arraste seus arquivos aqui</h2>
-          <p>ou clique para selecionar</p>
-
-          <span>MP3 ou WAV</span>
-        </div>
-
-        {files.length > 0 && (
-          <div className="upload-files">
-            <h2>Arquivos selecionados</h2>
-
-            <div className="upload-files-list">
+          {files.length > 0 && (
+            <div className="up-files">
               {files.map((file, index) => (
-                <div className="upload-file-item" key={`${file.name}-${index}`}>
-                  <div>
-                    <strong>{file.name}</strong>
-                    <span>{(file.size / 1024 / 1024).toFixed(2)} MB</span>
-                  </div>
-
+                <div className="up-file-item" key={`${file.name}-${index}`}>
+                  <span className="up-file-name">{file.name}</span>
+                  <span className="up-file-size">{(file.size / 1024 / 1024).toFixed(2)} MB</span>
                   <button
                     type="button"
-                    className="upload-remove-button"
+                    className="up-file-remove"
                     onClick={() => handleRemoveFile(index)}
                   >
                     Remover
                   </button>
                 </div>
               ))}
+              <button
+                type="button"
+                className="btn btn-primary up-continue"
+                onClick={() => setStep(2)}
+              >
+                Continuar
+              </button>
             </div>
-          </div>
-        )}
-
-        <button
-          type="button"
-          className="btn btn-primary btn-full upload-submit"
-          disabled={files.length === 0 || isUploading}
-          onClick={handleUpload}
-        >
-          {isUploading ? (
-            <>
-              <span className="spinner" />
-              Enviando...
-            </>
-          ) : (
-            'Enviar arquivos'
           )}
-        </button>
-      </section>
-    </main>
+        </>
+      )}
+
+      {step === 2 && (
+        <div className="instrument-selection">
+          <div style={{ marginBottom: '3rem' }}>
+            {files.map((f, i) => (
+              <p
+                key={`${f.name}-${i}`}
+                style={{
+                  color: 'var(--color-cinza-claro)',
+                  fontSize: '14px',
+                  marginTop: '0.5rem',
+                  textAlign: 'center'
+                }}
+              >
+                {f.name}
+              </p>
+            ))}
+          </div>
+
+          <header className="newscore-header">
+            <h1 className="newscore-title font-display">Instrumento</h1>
+            <p className="newscore-subtitle">Para qual instrumento você quer escrever?</p>
+          </header>
+
+          <div className="cards-grid">
+            {INSTRUMENTOS.map((inst) => (
+              <div
+                key={inst.valor}
+                className={`instrument-card ${instrumento?.valor === inst.valor ? 'selected' : ''}`}
+                onClick={() => escolherInstrumento(inst)}
+              >
+                <img src={inst.foto} alt={inst.nome} className="instrument-photo" />
+                <div className="instrument-name font-display">{inst.nome}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showModal && instrumento && (
+        <div className="loading-overlay">
+          <div className="up-modal">
+            <h2 className="font-display up-modal-title">Transcrições enviadas</h2>
+            <div className="up-modal-list">
+              {files.map((f, i) => (
+                <div className="up-modal-item" key={`${f.name}-${i}`}>
+                  <span className="up-modal-file">{f.name}</span>
+                  <span className="up-modal-inst">{instrumento.nome}</span>
+                </div>
+              ))}
+            </div>
+            {erro && <p className="up-modal-erro">{erro}</p>}
+            <button
+              type="button"
+              className="btn btn-primary btn-full"
+              disabled={isSending}
+              onClick={confirmar}
+            >
+              {isSending ? 'Enviando...' : 'Ok'}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

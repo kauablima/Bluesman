@@ -24,6 +24,7 @@ class Faixa(Base):
     id_usuario = Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
     nome_arquivo = Column(String(255), nullable=False)
     caminho_arquivo = Column(String(500), nullable=False)
+    instrumento = Column(String(30), nullable=False, default="violão")
     formato = Column(String(10), nullable=False)
     status = Column(String(30), nullable=False, default="enviado")
     criado_em = Column(DateTime(timezone=True), server_default=func.now())

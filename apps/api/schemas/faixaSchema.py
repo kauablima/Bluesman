@@ -1,12 +1,13 @@
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+
 
 class FaixaResponse(BaseModel):
     id_faixa: int
     nome_arquivo: str
+    instrumento: str
     formato: str
     status: str
     criado_em: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
