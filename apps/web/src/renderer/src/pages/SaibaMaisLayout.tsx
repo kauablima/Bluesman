@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../service/api'
+import logo from '../assets/logo.png'
+import '../assets/dashboard.css'
+
+// Layout da página institucional aberta de dentro do app: sidebar do dashboard + conteúdo
+function SaibaMaisLayout({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const [userName, setUserName] = useState('')
+
+  useEffect(() => {
+    const token = localStorage.getItem('@Bluesman:token')
+    if (token) {
+      api
+        .get('/auth/me')
+        .then((res) => setUserName(res.data.nome))
+        .catch(() => setUserName('Usuário'))
+    }
+  }, [])
+
+  return (
+    <div className="newscore-container">
+      <aside className="sidebar">
+        <img src={logo} alt="Bluesman Logo" className="sidebar-logo" />
+        <nav className="sidebar-menu">
+          <Link to="/dashboard" style={{ textDecoration: 'none' }}>
+            <div className="menu-item" style={{ color: 'var(--color-cinza-claro)' }}>
+              <svg className="menu-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path
+                  d="M9 18V5l12-2v13"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                />
+                <circle cx="6" cy="18" r="3" fill="currentColor" />
+                <circle cx="18" cy="16" r="3" fill="currentColor" />
+              </svg>
+              Partituras
+            </div>
+          </Link>
+          <div className="menu-item">
+            <svg className="menu-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
+              <path d="M12 11v6M12 7.5v.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            Saiba mais
+          </div>
+        </nav>
+        <div className="user-profile">
+          <div className="avatar"></div>
+          <span className="user-name">{userName}</span>
+        </div>
+      </aside>
+
+      <main className="newscore-main">{children}</main>
+    </div>
+  )
+}
+
+export default SaibaMaisLayout

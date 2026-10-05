@@ -83,6 +83,15 @@ function DashboardPage(): React.JSX.Element {
             </svg>
             Partituras
           </div>
+          <Link to="/saiba-mais" style={{ textDecoration: 'none' }}>
+            <div className="menu-item" style={{ color: 'var(--color-cinza-claro)' }}>
+              <svg className="menu-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
+                <path d="M12 11v6M12 7.5v.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              Saiba mais
+            </div>
+          </Link>
         </nav>
         <div className="user-profile">
           <div className="avatar"></div>

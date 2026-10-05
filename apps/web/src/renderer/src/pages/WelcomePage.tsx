@@ -35,6 +35,18 @@ function WelcomePage(): React.JSX.Element {
           <Link to="/login" className="btn btn-primary btn-lg" id="btn-fazer-login">
             Fazer Login
           </Link>
+          <Link
+            to="/institucional"
+            className="btn btn-lg"
+            id="btn-saiba-mais"
+            style={{
+              background: 'transparent',
+              border: '2px solid var(--color-amarelo-principal)',
+              color: 'var(--color-amarelo-principal)'
+            }}
+          >
+            Saiba Mais
+          </Link>
         </div>
 
         {/* Link de cadastro */}
