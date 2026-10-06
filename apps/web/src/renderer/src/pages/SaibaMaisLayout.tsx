@@ -22,6 +22,7 @@ function SaibaMaisLayout({ children }: { children: React.ReactNode }): React.JSX
     <div className="newscore-container">
       <aside className="sidebar">
         <img src={logo} alt="Bluesman Logo" className="sidebar-logo" />
+
         <nav className="sidebar-menu">
           <Link to="/dashboard" style={{ textDecoration: 'none' }}>
             <div className="menu-item" style={{ color: 'var(--color-cinza-claro)' }}>
@@ -40,6 +41,7 @@ function SaibaMaisLayout({ children }: { children: React.ReactNode }): React.JSX
               Partituras
             </div>
           </Link>
+          
           <div className="menu-item">
             <svg className="menu-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
               <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
@@ -48,10 +50,14 @@ function SaibaMaisLayout({ children }: { children: React.ReactNode }): React.JSX
             Saiba mais
           </div>
         </nav>
-        <div className="user-profile">
-          <div className="avatar"></div>
-          <span className="user-name">{userName}</span>
-        </div>
+
+        {/* MUDANÇA FEITA: Perfil clicável com redirecionamento para o ProfileScreen */}
+        <Link to="/profile" style={{ textDecoration: 'none', marginTop: 'auto' }}>
+          <div className="user-profile" style={{ marginTop: 0, cursor: 'pointer' }}>
+            <div className="avatar"></div>
+            <span className="user-name">{userName}</span>
+          </div>
+        </Link>
       </aside>
 
       <main className="newscore-main">{children}</main>
