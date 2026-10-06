@@ -7,6 +7,7 @@ import UploadPage from './pages/UploadPage'
 import InstitucionalPage from './pages/InstitucionalPage'
 import UploadLayout from './pages/UploadLayout'
 import SaibaMaisLayout from './pages/SaibaMaisLayout'
+import ProfileScreen from './pages/ProfileScreen' // Importei a página do perfil
 
 function App(): React.JSX.Element {
   return (
@@ -18,8 +19,13 @@ function App(): React.JSX.Element {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/institucional" element={<InstitucionalPage />} />
         <Route path="/saiba-mais" element={<SaibaMaisLayout><InstitucionalPage embedded /></SaibaMaisLayout>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
         <Route path="/upload" element={<UploadLayout><UploadPage /></UploadLayout>} />
+        
+        {/* Adicionei a rota para tela de perfil */}
+        <Route path="/profile" element={<ProfileScreen />} /> 
+        
+        {/* Se a rota não existir, volta para a tela inicial */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>
   )
