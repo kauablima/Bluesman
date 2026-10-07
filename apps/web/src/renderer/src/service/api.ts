@@ -3,7 +3,8 @@ import axios from 'axios';
 // Cria a instância do Axios com a URL base da nossa API em Python
 export const api = axios.create({
   baseURL: 'http://localhost:8000', // URL padrão onde o FastAPI roda localmente
-  timeout: 10000,
+  // timeout: 10000,
+  // Sem timeout global: uploads de áudio podem ser grandes e demorar mais que 10s
   headers: {
     'Content-Type': 'application/json',
   },
