@@ -31,13 +31,8 @@ function UploadLayout({ children }: { children: React.ReactNode }): React.JSX.El
             </div>
           </Link>
         </nav>
-        <div className="user-profile">
-          <div className="avatar"></div>
-          <span className="user-name">{userName}</span>
-        </div>
-      </aside>
 
-      {/* Perfil clicável com redirecionamento para o ProfileScreen */}
+        {/* Perfil clicável com redirecionamento para o ProfileScreen */}
         <Link to="/profile" style={{ textDecoration: 'none', display: 'block', marginTop: 'auto' }}>
           <div className="user-profile" style={{ marginTop: 0, cursor: 'pointer' }}>
             <div className="avatar"></div>
@@ -52,4 +47,4 @@ function UploadLayout({ children }: { children: React.ReactNode }): React.JSX.El
   )
 }
 
-export default UploadLayout
+export default UploadLayoutt
