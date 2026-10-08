@@ -37,6 +37,7 @@ function UploadLayout({ children }: { children: React.ReactNode }): React.JSX.El
         </div>
       </aside>
 
+      <aside>
       {/* Perfil clicável com redirecionamento para o ProfileScreen */}
         <Link to="/profile" style={{ textDecoration: 'none', display: 'block', marginTop: 'auto' }}>
           <div className="user-profile" style={{ marginTop: 0, cursor: 'pointer' }}>
