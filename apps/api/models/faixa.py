@@ -5,9 +5,9 @@ from typing import List
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
-from ..database.models import Usuario, Faixa
-from ..depedencies import get_db, get_current_user
-from ..schemas.faixaSchema import FaixaResponse
+from database.models import Usuario, Faixa
+from depedencies import get_db, get_current_user
+from schemas.faixaSchema import FaixaResponse
 
 router = APIRouter(prefix="/faixas", tags=["Faixas"])
 
@@ -15,7 +15,25 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 FORMATOS_PERMITIDOS = {"mp3", "wav"}
 INSTRUMENTOS = {"violao": "violão", "piano": "piano"}
 MAX_ARQUIVOS = 5
+MAX_TAMANHO_MB = 50
 
+# Assinaturas de magic bytes para formatos permitidos
+_MAGIC_BYTES: dict[str, list[bytes]] = {
+    "mp3": [
+        b"\xff\xfb",  # MPEG Layer 3 (sem ID3)
+        b"\xff\xf3",
+        b"\xff\xf2",
+        b"ID3",       # ID3v2 tag (maioria dos MP3 modernos)
+    ],
+    "wav": [
+        b"RIFF",      # WAV/RIFF container
+    ],
+}
+
+def _mime_valido(conteudo: bytes, extensao: str) -> bool:
+    """Verifica se os primeiros bytes do arquivo batem com a extensão declarada."""
+    assinaturas = _MAGIC_BYTES.get(extensao, [])
+    return any(conteudo.startswith(sig) for sig in assinaturas)
 
 @router.get("", response_model=List[FaixaResponse])
 def listar_faixas(
@@ -46,27 +64,51 @@ async def enviar_faixas(
             detail=f"Máximo de {MAX_ARQUIVOS} arquivos por envio. Você enviou {len(arquivos)}."
         )
 
-    # Valida todos os arquivos antes de gravar qualquer um e informa quais falharam
-    invalidos = [
+    # Valida extensão de todos os arquivos antes de gravar qualquer um
+    invalidos_extensao = [
         arquivo.filename or "(sem nome)"
         for arquivo in arquivos
         if Path(arquivo.filename or "").suffix.lower().lstrip(".") not in FORMATOS_PERMITIDOS
     ]
-    if invalidos:
+    if invalidos_extensao:
         raise HTTPException(
             status_code=400,
-            detail="Formato não suportado (use MP3 ou WAV): " + ", ".join(invalidos)
+            detail="Formato não suportado (use MP3 ou WAV): " + ", ".join(invalidos_extensao)
         )
+
+    # Lê e valida conteúdo (tamanho + magic bytes) de todos os arquivos antes de gravar
+    conteudos: list[tuple[str, str, bytes]] = []  # (nome_original, formato, conteudo)
+    for arquivo in arquivos:
+        conteudo = await arquivo.read()
+        tamanho_mb = len(conteudo) / (1024 * 1024)
+        if tamanho_mb > MAX_TAMANHO_MB:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Arquivo '{arquivo.filename}' excede o limite de {MAX_TAMANHO_MB} MB "
+                    f"({tamanho_mb:.1f} MB enviados)."
+                )
+            )
+        nome_original = Path(arquivo.filename).name
+        formato = Path(nome_original).suffix.lower().lstrip(".")
+        if not _mime_valido(conteudo, formato):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"O conteúdo de '{arquivo.filename}' não corresponde a um arquivo "
+                    f"{formato.upper()} válido."
+                )
+            )
+        conteudos.append((nome_original, formato, conteudo))
+
 
     pasta = UPLOAD_DIR / str(usuario_atual.id_usuario)
     pasta.mkdir(parents=True, exist_ok=True)
 
     criadas = []
-    for arquivo in arquivos:
-        nome_original = Path(arquivo.filename).name
-        formato = Path(nome_original).suffix.lower().lstrip(".")
+    for nome_original, formato, conteudo in conteudos:
         caminho = pasta / f"{uuid.uuid4().hex}_{nome_original}"
-        caminho.write_bytes(await arquivo.read())
+        caminho.write_bytes(conteudo)
 
         faixa = Faixa(
             id_usuario=usuario_atual.id_usuario,
@@ -78,6 +120,7 @@ async def enviar_faixas(
         )
         db.add(faixa)
         criadas.append(faixa)
+
 
     db.commit()
     for faixa in criadas:
