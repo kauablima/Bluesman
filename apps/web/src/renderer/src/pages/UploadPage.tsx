@@ -17,6 +17,7 @@ const INSTRUMENTOS = [
 ]
 
 const MAX_ARQUIVOS = 5
+const MAX_TAMANHO_MB = 50
 
 function UploadPage(): React.JSX.Element {
   const navigate = useNavigate()
@@ -28,15 +29,28 @@ function UploadPage(): React.JSX.Element {
   const [instrumento, setInstrumento] = useState<(typeof INSTRUMENTOS)[number] | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  const [progresso, setProgresso] = useState(0)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [concluido, setConcluido] = useState(false)
 
   function handleFiles(newFiles: FileList | null): void {
     if (!newFiles) return
-    const validos = Array.from(newFiles).filter((f) => /\.(mp3|wav)$/i.test(f.name))
+
+    const avisos: string[] = []
+    const validos = Array.from(newFiles).filter((f) => {
+      if (!/\.(mp3|wav)$/i.test(f.name)) return false
+      if (f.size > MAX_TAMANHO_MB * 1024 * 1024) {
+        avisos.push(`"${f.name}" excede ${MAX_TAMANHO_MB} MB e foi ignorado.`)
+        return false
+      }
+      return true
+    })
+
     const total = [...files, ...validos]
-    setAviso(total.length > MAX_ARQUIVOS ? `Máximo de ${MAX_ARQUIVOS} arquivos por envio.` : '')
+    const mensagens: string[] = [...avisos]
+    if (total.length > MAX_ARQUIVOS) mensagens.push(`Máximo de ${MAX_ARQUIVOS} arquivos por envio.`)
+    setAviso(mensagens.join(' '))
     setFiles(total.slice(0, MAX_ARQUIVOS))
   }
 
@@ -59,22 +73,31 @@ function UploadPage(): React.JSX.Element {
   async function confirmar(): Promise<void> {
     if (!instrumento) return
     setIsSending(true)
+    setProgresso(0)
     setErro('')
     try {
       const formData = new FormData()
       files.forEach((f) => formData.append('arquivos', f))
       formData.append('instrumento', instrumento.valor)
       await api.post('/faixas/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (progressEvent) => {
+          const percent = Math.round(
+            (progressEvent.loaded * 100) / (progressEvent.total ?? progressEvent.loaded)
+          )
+          setProgresso(percent)
+        }
       })
       setShowModal(false)
       setIsSending(false)
+      setProgresso(0)
       setConcluido(true)
     } catch (e) {
       console.error('Erro ao enviar arquivos:', (e as { response?: { data?: unknown } }).response?.data ?? e)
       const detail = (e as { response?: { data?: { detail?: unknown } } }).response?.data?.detail
       setErro(typeof detail === 'string' ? detail : 'Erro ao enviar os arquivos. Tente novamente.')
       setIsSending(false)
+      setProgresso(0)
     }
   }
 
@@ -190,7 +213,7 @@ function UploadPage(): React.JSX.Element {
       {showModal && instrumento && (
         <div className="loading-overlay">
           <div className="up-modal">
-            <h2 className="font-display up-modal-title">Transcrições enviadas</h2>
+            <h2 className="font-display up-modal-title">Confirmar envio</h2>
             <div className="up-modal-list">
               {files.map((f, i) => (
                 <div className="up-modal-item" key={`${f.name}-${i}`}>
@@ -199,6 +222,38 @@ function UploadPage(): React.JSX.Element {
                 </div>
               ))}
             </div>
+            {isSending && (
+              <div style={{ margin: '1rem 0' }}>
+                <div
+                  style={{
+                    height: '6px',
+                    borderRadius: '3px',
+                    background: 'var(--color-cinza-escuro, #2a2a2a)',
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${progresso}%`,
+                      background: 'var(--color-primaria, #7c3aed)',
+                      borderRadius: '3px',
+                      transition: 'width 0.2s ease'
+                    }}
+                  />
+                </div>
+                <p
+                  style={{
+                    textAlign: 'center',
+                    fontSize: '12px',
+                    marginTop: '0.4rem',
+                    color: 'var(--color-cinza-claro)'
+                  }}
+                >
+                  Enviando... {progresso}%
+                </p>
+              </div>
+            )}
             {erro && <p className="up-modal-erro">{erro}</p>}
             <button
               type="button"
