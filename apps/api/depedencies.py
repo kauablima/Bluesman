@@ -4,9 +4,9 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 from sqlalchemy.orm import Session
 
-from .database.connection import SessionLocal
-from .database.models import Usuario
-from .core.security import SECRET_KEY, ALGORITHM
+from database.connection import SessionLocal
+from database.models import Usuario
+from core.security import SECRET_KEY, ALGORITHM
 
 http_bearer = HTTPBearer(auto_error=False)
 
