@@ -114,10 +114,15 @@ function DashboardPage(): React.JSX.Element {
             </div>
           </Link>
         </nav>
-        <div className="user-profile">
-          <div className="avatar"></div>
-          <span className="user-name">{userName}</span>
-        </div>
+
+        {/* Perfil clicável com redirecionamento para o ProfileScreen */}
+        <Link to="/profile" style={{ textDecoration: 'none', marginTop: 'auto' }}>
+          <div className="user-profile" style={{ marginTop: 0, cursor: 'pointer' }}>
+            <div className="avatar"></div>
+            <span className="user-name">{userName}</span>
+          </div>
+        </Link>
+        
       </aside>
 
       {/* CONTEÚDO PRINCIPAL */}
