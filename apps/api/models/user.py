@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 import bcrypt
 
-from ..database.models import Usuario
-from ..depedencies import get_db, get_current_user
-from ..schemas.userSchema import LoginRequest, RegisterRequest, UsuarioResponse, TokenResponse, PerfilUpdateRequest
-from ..core.security import verificar_senha, criar_access_token
+from database.models import Usuario
+from depedencies import get_db, get_current_user
+from schemas.userSchema import LoginRequest, RegisterRequest, UsuarioResponse, TokenResponse, PerfilUpdateRequest
+from core.security import verificar_senha, criar_access_token
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
 
