@@ -16,7 +16,7 @@ const INSTRUMENTOS = [
   }
 ]
 
-const MAX_ARQUIVOS = 5
+const MAX_ARQUIVOS = 6
 const MAX_TAMANHO_MB = 50
 
 function UploadPage(): React.JSX.Element {
