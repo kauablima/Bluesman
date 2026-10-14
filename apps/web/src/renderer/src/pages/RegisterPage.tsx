@@ -4,9 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import logo from '../assets/logo.png'
 
 const INSTRUMENTOS = [
-  'Guitarra', 'Violão', 'Baixo', 'Bateria', 'Teclado / Piano',
-  'Ukulele', 'Cavaquinho', 'Saxofone', 'Trompete', 'Violino',
-  'Flauta', 'Canto', 'Outro',
+  'Violão', 'Teclado / Piano',
 ]
 
 const NIVEIS = [
