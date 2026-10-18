@@ -1,3 +1,4 @@
+import json
 import uuid
 from pathlib import Path
 from typing import List
@@ -5,9 +6,10 @@ from typing import List
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
-from database.models import Usuario, Faixa
+from database.models import Usuario, Faixa, Analise
 from depedencies import get_db, get_current_user
-from schemas.faixaSchema import FaixaResponse
+from analise_audio import analisar_audio
+from schemas.faixaSchema import FaixaResponse, AnaliseResponse
 
 router = APIRouter(prefix="/faixas", tags=["Faixas"])
 
@@ -147,3 +149,44 @@ def deletar_faixa(
     db.commit()
     # Remove o arquivo do disco depois de apagar o registro
     caminho.unlink(missing_ok=True)
+
+
+@router.get("/{id_faixa}/analise", response_model=AnaliseResponse)
+def obter_analise(
+    id_faixa: int,
+    usuario_atual: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Devolvendo a análise da faixa. Na primeira consulta analisa e guarda."""
+    faixa = (
+        db.query(Faixa)
+        .filter(Faixa.id_faixa == id_faixa, Faixa.id_usuario == usuario_atual.id_usuario)
+        .first()
+    )
+    if not faixa:
+        raise HTTPException(status_code=404, detail="Faixa não encontrada.")
+
+    analise = faixa.analise
+    if analise is None:
+        resultado = analisar_audio(faixa.caminho_arquivo, faixa.instrumento)
+        analise = Analise(
+            id_faixa=faixa.id_faixa,
+            tom=resultado["tom"],
+            bpm=resultado["bpm"],
+            duracao_segundos=resultado["duracao_segundos"],
+            acordes=json.dumps(resultado["acordes"]),
+        )
+        faixa.status = "concluído"
+        db.add(analise)
+        db.commit()
+        db.refresh(analise)
+
+    return AnaliseResponse(
+        id_faixa=faixa.id_faixa,
+        instrumento=faixa.instrumento,
+        tom=analise.tom,
+        bpm=analise.bpm,
+        duracao_segundos=analise.duracao_segundos,
+        acordes=json.loads(analise.acordes),
+        status=faixa.status,
+    )
