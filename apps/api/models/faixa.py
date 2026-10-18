@@ -14,7 +14,7 @@ router = APIRouter(prefix="/faixas", tags=["Faixas"])
 UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 FORMATOS_PERMITIDOS = {"mp3", "wav"}
 INSTRUMENTOS = {"violao": "violão", "piano": "piano"}
-MAX_ARQUIVOS = 5
+MAX_ARQUIVOS = 6
 MAX_TAMANHO_MB = 50
 
 # Assinaturas de magic bytes para formatos permitidos
