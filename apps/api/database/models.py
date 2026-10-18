@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, Float, String, Text, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database.connection import Base
@@ -30,3 +30,18 @@ class Faixa(Base):
     criado_em = Column(DateTime(timezone=True), server_default=func.now())
 
     usuario = relationship("Usuario", back_populates="faixas")
+    analise = relationship("Analise", back_populates="faixa", uselist=False, cascade="all, delete-orphan")
+
+
+class Analise(Base):
+    __tablename__ = "analises"
+
+    id_analise = Column(Integer, primary_key=True, autoincrement=True)
+    id_faixa = Column(Integer, ForeignKey("faixas.id_faixa"), unique=True, nullable=False)
+    tom = Column(String(30), nullable=True)
+    bpm = Column(Float, nullable=True)
+    duracao_segundos = Column(Float, nullable=True)
+    acordes = Column(Text, nullable=False, default="[]")  # JSON: [{inicio, fim, acorde}]
+    criado_em = Column(DateTime(timezone=True), server_default=func.now())
+
+    faixa = relationship("Faixa", back_populates="analise")
