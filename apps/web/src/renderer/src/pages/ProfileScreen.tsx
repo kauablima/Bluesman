@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../service/api';
 import logo from '../assets/logo.png';
 import '../assets/dashboard.css';
+import { ProfileModal } from '../modal/ProfileModal';
 
 interface UserProfile {
   id_usuario: number;
@@ -16,50 +17,25 @@ export const ProfileScreen: React.FC = () => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [faixasCount, setFaixasCount] = useState<number>(0);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editEmail, setEditEmail] = useState('');
-  const [editSenha, setEditSenha] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [erro, setErro] = useState('');
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [userRes, faixasRes] = await Promise.all([
-          api.get('/auth/me'),
-          api.get('/faixas')
-        ]);
-        setProfile(userRes.data);
-        setEditEmail(userRes.data.email);
-        setFaixasCount(faixasRes.data.length);
-      } catch (error) {
-        console.error('Erro ao buscar dados do perfil:', error);
-      }
-    };
-    fetchData();
-  }, []);
-
-  const handleSaveProfile = async () => {
-    setIsSaving(true);
-    setErro('');
+  const recarregarPerfil = async () => {
     try {
-      const payload: any = {};
-      if (editEmail !== profile?.email) payload.email = editEmail;
-      if (editSenha.trim() !== '') payload.senha = editSenha;
-      if (Object.keys(payload).length > 0) {
-        const res = await api.put('/auth/me', payload);
-        setProfile(res.data);
-      }
-      setIsEditing(false);
-      setEditSenha('');
-    } catch (e: any) {
-      const detail = e.response?.data?.detail;
-      setErro(typeof detail === 'string' ? detail : 'Erro ao atualizar perfil.');
-    } finally {
-      setIsSaving(false);
+      const [userRes, faixasRes] = await Promise.all([
+        api.get('/auth/me'),
+        api.get('/faixas')
+      ]);
+      setProfile(userRes.data);
+      setFaixasCount(faixasRes.data.length);
+    } catch (error) {
+      console.error('Erro ao buscar dados do perfil:', error);
     }
   };
+
+  useEffect(() => {
+    recarregarPerfil();
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem('@Bluesman:token');
@@ -145,39 +121,19 @@ export const ProfileScreen: React.FC = () => {
           </div>
           <div className="profile-setting-row" style={{ width: '100%' }}>
             <span>E-mail</span>
-            {isEditing ? (
-              <input 
-                type="email" 
-                className="profile-edit-input" 
-                value={editEmail} 
-                onChange={(e) => setEditEmail(e.target.value)} 
-              />
-            ) : (
-              <span className="profile-setting-value">{profile?.email || '...'}</span>
-            )}
+            <span className="profile-setting-value">{profile?.email || '...'}</span>
           </div>
           <div className="profile-setting-row" style={{ width: '100%' }}>
             <span>Senha</span>
-            {isEditing ? (
-              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                <input 
-                  type="password" 
-                  className="profile-edit-input" 
-                  placeholder="Nova senha (opcional)" 
-                  value={editSenha} 
-                  onChange={(e) => setEditSenha(e.target.value)} 
-                />
-                <button className="profile-action-btn" onClick={() => { setIsEditing(false); setErro(''); }} disabled={isSaving}>Cancelar</button>
-                <button className="profile-action-btn" style={{ fontWeight: 'bold' }} onClick={handleSaveProfile} disabled={isSaving}>
-                  {isSaving ? 'A salvar...' : 'Salvar'}
-                </button>
-              </div>
-            ) : (
-              <button className="profile-action-btn" onClick={() => setIsEditing(true)}>Alterar</button>
-            )}
+            {/* Botão "Alterar" abre o ProfileModal (RF04) */}
+            <button
+              id="profile-alterar-btn"
+              className="profile-action-btn"
+              onClick={() => setIsProfileModalOpen(true)}
+            >
+              Alterar
+            </button>
           </div>
-          
-          {erro && <div className="profile-setting-row" style={{ color: '#FF3B30', fontSize: '14px', justifyContent: 'flex-end', width: '100%' }}>{erro}</div>}
 
           <div style={{ marginTop: '12px' }}>
             <button type="button" className="profile-logout-btn" onClick={() => setIsLogoutModalOpen(true)}>
@@ -202,9 +158,29 @@ export const ProfileScreen: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* ProfileModal — alterar e-mail e senha (RF04) */}
+        <ProfileModal
+          isOpen={isProfileModalOpen}
+          onClose={() => {
+            setIsProfileModalOpen(false);
+            recarregarPerfil(); // atualiza o e-mail exibido após fechar
+          }}
+        />
       </main>
     </div>
   );
 };
 
 export default ProfileScreen;
+
+
+interface UserProfile {
+  id_usuario: number;
+  nome: string;
+  email: string;
+  instrumento_principal: string;
+  nivel_maestria: string;
+}
+
+
