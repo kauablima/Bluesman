@@ -1,14 +1,19 @@
+from typing import Optional
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 
 class FaixaResponse(BaseModel):
-    id_faixa: int
-    nome_arquivo: str
-    instrumento: str
-    formato: str
-    status: str
-    criado_em: datetime
+    id_faixa:         int
+    nome_arquivo:     str
+    instrumento:      str
+    formato:          str
+    status:           str
+    tom:              Optional[str]   = None
+    bpm:              Optional[float] = None
+    duracao_segundos: Optional[float] = None
+    acordes:          Optional[str]   = None   # JSON string; preenchido na transcrição
+    criado_em:        datetime
 
     model_config = ConfigDict(from_attributes=True)
 

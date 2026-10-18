@@ -20,14 +20,19 @@ class Usuario(Base):
 class Faixa(Base):
     __tablename__ = "faixas"
 
-    id_faixa = Column(Integer, primary_key=True, autoincrement=True)
-    id_usuario = Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
-    nome_arquivo = Column(String(255), nullable=False)
-    caminho_arquivo = Column(String(500), nullable=False)
-    instrumento = Column(String(30), nullable=False, default="violão")
-    formato = Column(String(10), nullable=False)
-    status = Column(String(30), nullable=False, default="enviado")
-    criado_em = Column(DateTime(timezone=True), server_default=func.now())
+    id_faixa          = Column(Integer, primary_key=True, autoincrement=True)
+    id_usuario        = Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
+    nome_arquivo      = Column(String(255), nullable=False)
+    caminho_arquivo   = Column(String(500), nullable=False)
+    instrumento       = Column(String(30), nullable=False, default="violão")
+    formato           = Column(String(10), nullable=False)
+    status            = Column(String(30), nullable=False, default="enviado")
+    # --- metadados extraídos via librosa (RF10) ---
+    tom               = Column(String(20), nullable=True)   # ex: "A minor", "C major"
+    bpm               = Column(Float, nullable=True)
+    duracao_segundos  = Column(Float, nullable=True)
+    acordes           = Column(Text, nullable=True)          # JSON string; preenchido na transcrição
+    criado_em         = Column(DateTime(timezone=True), server_default=func.now())
 
     usuario = relationship("Usuario", back_populates="faixas")
     analise = relationship("Analise", back_populates="faixa", uselist=False, cascade="all, delete-orphan")
