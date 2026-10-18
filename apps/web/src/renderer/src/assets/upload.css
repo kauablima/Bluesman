@@ -45,3 +45,125 @@
 .up-modal-file { color: var(--color-branco); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .up-modal-inst { color: var(--color-amarelo-principal); font-size: 14px; }
 .up-modal-erro { color: #ff6b6b; font-size: 14px; margin-bottom: 1rem; }
+
+/* =========================================
+   RF10 — Metadados de Áudio (Tom, BPM, Duração)
+   ========================================= */
+
+.metadata-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 1.25rem 0;
+}
+
+.metadata-card {
+  background-color: var(--color-cinza-escuro-2);
+  border: 1px solid var(--color-cinza-escuro-3);
+  border-radius: 12px;
+  padding: 1rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.metadata-card:hover {
+  border-color: var(--color-amarelo-principal);
+  transform: translateY(-2px);
+}
+
+.metadata-icon {
+  font-size: 1.3rem;
+  margin-bottom: 2px;
+}
+
+.metadata-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--color-cinza-claro);
+}
+
+.metadata-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-amarelo-principal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Badges de Status */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-pill.processado {
+  background-color: rgba(46, 204, 113, 0.15);
+  color: #2ecc71;
+  border: 1px solid rgba(46, 204, 113, 0.3);
+}
+
+.status-pill.processando {
+  background-color: rgba(255, 222, 33, 0.15);
+  color: var(--color-amarelo-principal);
+  border: 1px solid rgba(255, 222, 33, 0.3);
+}
+
+.status-pill.erro {
+  background-color: rgba(255, 107, 107, 0.15);
+  color: #ff6b6b;
+  border: 1px solid rgba(255, 107, 107, 0.3);
+}
+
+.status-pill.enviado {
+  background-color: rgba(136, 136, 136, 0.15);
+  color: var(--color-cinza-claro);
+  border: 1px solid rgba(136, 136, 136, 0.3);
+}
+
+/* Spinner animado para RNF05 */
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--color-cinza-escuro-3);
+  border-top-color: var(--color-amarelo-principal);
+  border-radius: 50%;
+  animation: rf10-spin 0.8s linear infinite;
+  margin: 1rem auto;
+}
+
+@keyframes rf10-spin {
+  to { transform: rotate(360deg); }
+}
+
+.rf10-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+}
+
+.rf10-track-name {
+  color: var(--color-branco);
+  font-size: 1.25rem;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.rf10-track-meta {
+  color: var(--color-cinza-claro);
+  font-size: 13px;
+  margin-top: 4px;
+}
