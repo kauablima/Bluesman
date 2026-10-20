@@ -1,0 +1,350 @@
+/* ========================================
+   ProfileModal.css — RF04 Gerenciamento
+   ======================================== */
+
+/* ── Backdrop ── */
+.pm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  animation: pm-fade-in 0.2s ease;
+}
+
+@keyframes pm-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ── Janela do modal ── */
+.pm-window {
+  width: 100%;
+  max-width: 420px;
+  background: var(--color-cinza-escuro-1);
+  border: 1px solid var(--color-cinza-escuro-3);
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: pm-slide-up 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255,255,255,0.04);
+}
+
+@keyframes pm-slide-up {
+  from { opacity: 0; transform: translateY(24px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ── Cabeçalho ── */
+.pm-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 24px 20px;
+  border-bottom: 1px solid var(--color-cinza-escuro-3);
+  position: relative;
+}
+
+.pm-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-amarelo-principal) 0%, #C9AC00 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pm-avatar-initials {
+  font-size: 20px;
+  font-weight: 700;
+  color: #000;
+  font-family: var(--font-display);
+}
+
+.pm-header-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-branco);
+  font-family: var(--font-display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pm-sub {
+  font-size: 12px;
+  color: var(--color-cinza-claro);
+  margin-top: 2px;
+  text-transform: capitalize;
+}
+
+.pm-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  background: var(--color-cinza-escuro-2);
+  border: none;
+  color: var(--color-cinza-claro);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.pm-close:hover {
+  background: var(--color-cinza-escuro-3);
+  color: var(--color-branco);
+}
+
+/* ── Abas ── */
+.pm-tabs {
+  display: flex;
+  padding: 0 24px;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-cinza-escuro-3);
+}
+
+.pm-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 14px 12px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-cinza-claro);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  margin-bottom: -1px;
+}
+
+.pm-tab:hover {
+  color: var(--color-branco);
+}
+
+.pm-tab--active {
+  color: var(--color-amarelo-principal);
+  border-bottom-color: var(--color-amarelo-principal);
+}
+
+/* ── Corpo (formulário) ── */
+.pm-body {
+  padding: 24px;
+  flex: 1;
+}
+
+.pm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pm-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-cinza-claro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: -4px;
+}
+
+.pm-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pm-input {
+  width: 100%;
+  background: var(--color-cinza-escuro-2);
+  border: 1.5px solid var(--color-cinza-escuro-3);
+  border-radius: 10px;
+  padding: 12px 42px 12px 14px;
+  font-size: 14px;
+  color: var(--color-branco);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  font-family: var(--font);
+}
+
+/* Input sem wrap também precisa de padding normal */
+.pm-form > .pm-input {
+  padding: 12px 14px;
+}
+
+.pm-input::placeholder {
+  color: var(--color-cinza-medio);
+}
+
+.pm-input:focus {
+  border-color: var(--color-amarelo-principal);
+  box-shadow: 0 0 0 3px rgba(255, 222, 33, 0.12);
+}
+
+.pm-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pm-eye {
+  position: absolute;
+  right: 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.pm-eye:hover {
+  opacity: 1;
+}
+
+/* ── Indicador de força ── */
+.pm-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -4px;
+}
+
+.pm-strength-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  transition: background 0.3s, width 0.3s;
+}
+
+.pm-strength--fraca  { background: #e5484d; }
+.pm-strength--media  { background: #f76b15; }
+.pm-strength--forte  { background: #46a758; }
+
+.pm-strength-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-cinza-claro);
+  width: 36px;
+}
+
+/* ── Mensagens de feedback ── */
+.pm-msg {
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.pm-msg--erro   { background: rgba(229,72,77,0.12); color: #ff6b6b; }
+.pm-msg--sucesso { background: rgba(70,167,88,0.12); color: #5bc87a; }
+
+/* ── Botões ── */
+.pm-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.15s, background 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font);
+}
+
+.pm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pm-btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.pm-btn--primary {
+  background: var(--color-amarelo-principal);
+  color: #000;
+  margin-top: 4px;
+}
+
+.pm-btn--primary:not(:disabled):hover {
+  background: var(--yellow-hover);
+}
+
+.pm-btn--ghost {
+  background: var(--color-cinza-escuro-2);
+  color: var(--color-branco);
+  border: 1.5px solid var(--color-cinza-escuro-3);
+}
+
+.pm-btn--ghost:hover {
+  background: var(--color-cinza-escuro-3);
+}
+
+.pm-btn--danger {
+  background: #e5484d;
+  color: #fff;
+}
+
+.pm-btn--danger:hover {
+  background: #c93c3c;
+}
+
+.pm-btn--logout {
+  background: transparent;
+  color: #ff6b6b;
+  border: 1.5px solid rgba(229,72,77,0.35);
+  width: 100%;
+}
+
+.pm-btn--logout:hover {
+  background: rgba(229,72,77,0.08);
+  border-color: #e5484d;
+}
+
+/* ── Rodapé ── */
+.pm-footer {
+  padding: 0 24px 24px;
+  border-top: 1px solid var(--color-cinza-escuro-3);
+  padding-top: 20px;
+}
+
+.pm-logout-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pm-logout-confirm-text {
+  font-size: 13px;
+  color: var(--color-cinza-claro);
+  text-align: center;
+}
+
+.pm-logout-confirm-btns {
+  display: flex;
+  gap: 10px;
+}
+
+.pm-logout-confirm-btns .pm-btn {
+  flex: 1;
+}

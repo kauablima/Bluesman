@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../service/api'
+import { FaixaMetadata, formatarTom, formatarBpm, formatarDuracao } from '../utils/audioMetadata'
 import '../assets/upload.css'
 
 const INSTRUMENTOS = [
@@ -32,6 +33,11 @@ function UploadPage(): React.JSX.Element {
   const [progresso, setProgresso] = useState(0)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+
+  // Estados do RF10 (processamento e metadados)
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [faixasResult, setFaixasResult] = useState<FaixaMetadata[]>([])
+  const [showResultado, setShowResultado] = useState(false)
   const [concluido, setConcluido] = useState(false)
 
   function handleFiles(newFiles: FileList | null): void {
@@ -69,7 +75,36 @@ function UploadPage(): React.JSX.Element {
     setShowModal(true)
   }
 
-  // Ao clicar em Ok: envia os arquivos e volta para a home
+  // Polling para acompanhar a análise librosa no backend até o status virar 'processado' ou 'erro'
+  async function pollFaixas(ids: number[]): Promise<FaixaMetadata[]> {
+    const maxTentativas = 20 // Até ~30 segundos (RNF02 estabelece meta de até 5s para <= 50MB)
+    const delay = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms))
+
+    let faixasAtuais: FaixaMetadata[] = []
+
+    for (let tentativa = 0; tentativa < maxTentativas; tentativa++) {
+      await delay(1500)
+      try {
+        const promessas = ids.map((id) =>
+          api.get<FaixaMetadata>(`/faixas/${id}`).then((r) => r.data)
+        )
+        faixasAtuais = await Promise.all(promessas)
+
+        // Se todas as faixas foram concluídas (processado ou erro)
+        const todasFinalizadas = faixasAtuais.every(
+          (f) => f.status === 'processado' || f.status === 'erro'
+        )
+        if (todasFinalizadas) {
+          return faixasAtuais
+        }
+      } catch (err) {
+        console.error('Erro durante polling de metadados:', err)
+      }
+    }
+    return faixasAtuais
+  }
+
+  // Ao clicar em Ok: envia os arquivos e dispara o processamento de metadados
   async function confirmar(): Promise<void> {
     if (!instrumento) return
     setIsSending(true)
@@ -79,7 +114,8 @@ function UploadPage(): React.JSX.Element {
       const formData = new FormData()
       files.forEach((f) => formData.append('arquivos', f))
       formData.append('instrumento', instrumento.valor)
-      await api.post('/faixas/upload', formData, {
+
+      const response = await api.post<FaixaMetadata[]>('/faixas/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
         onUploadProgress: (progressEvent) => {
           const percent = Math.round(
@@ -88,15 +124,29 @@ function UploadPage(): React.JSX.Element {
           setProgresso(percent)
         }
       })
+
       setShowModal(false)
       setIsSending(false)
       setProgresso(0)
-      setConcluido(true)
+
+      const criadas = response.data
+      if (criadas && criadas.length > 0) {
+        // RNF05: Apresentar indicador de carregamento durante o processamento
+        setIsProcessing(true)
+        const ids = criadas.map((f) => f.id_faixa)
+        const finalizadas = await pollFaixas(ids)
+        setFaixasResult(finalizadas.length > 0 ? finalizadas : criadas)
+        setIsProcessing(false)
+        setShowResultado(true)
+      } else {
+        setConcluido(true)
+      }
     } catch (e) {
       console.error('Erro ao enviar arquivos:', (e as { response?: { data?: unknown } }).response?.data ?? e)
       const detail = (e as { response?: { data?: { detail?: unknown } } }).response?.data?.detail
       setErro(typeof detail === 'string' ? detail : 'Erro ao enviar os arquivos. Tente novamente.')
       setIsSending(false)
+      setIsProcessing(false)
       setProgresso(0)
     }
   }
@@ -228,7 +278,7 @@ function UploadPage(): React.JSX.Element {
                   style={{
                     height: '6px',
                     borderRadius: '3px',
-                    background: 'var(--color-cinza-escuro, #2a2a2a)',
+                    background: 'var(--color-cinza-escuro-2)',
                     overflow: 'hidden'
                   }}
                 >
@@ -236,7 +286,7 @@ function UploadPage(): React.JSX.Element {
                     style={{
                       height: '100%',
                       width: `${progresso}%`,
-                      background: 'var(--color-primaria, #7c3aed)',
+                      background: 'var(--color-amarelo-principal)',
                       borderRadius: '3px',
                       transition: 'width 0.2s ease'
                     }}
@@ -250,7 +300,7 @@ function UploadPage(): React.JSX.Element {
                     color: 'var(--color-cinza-claro)'
                   }}
                 >
-                  Enviando... {progresso}%
+                  Enviando arquivo(s)... {progresso}%
                 </p>
               </div>
             )}
@@ -266,6 +316,168 @@ function UploadPage(): React.JSX.Element {
           </div>
         </div>
       )}
+
+      {/* RNF05: Indicador de carregamento durante o processamento do áudio */}
+      {isProcessing && (
+        <div className="loading-overlay">
+          <div className="up-modal" style={{ textAlign: 'center' }}>
+            <div className="loading-spinner" />
+            <h2 className="font-display up-modal-title" style={{ marginTop: '1rem', marginBottom: '0.5rem' }}>
+              Processando Áudio
+            </h2>
+            <p style={{ color: 'var(--color-cinza-claro)', fontSize: '14px', marginBottom: '1.25rem' }}>
+              Extraindo tom, ritmo (BPM) e duração com precisão via librosa...
+            </p>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                color: 'var(--color-amarelo-principal)',
+                fontSize: '13px',
+                fontWeight: 600
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--color-amarelo-principal)'
+                }}
+              />
+              Análise musical em andamento (RF10)
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* RF10: Exibição dos metadados extraídos (Tom, BPM, Duração) */}
+      {showResultado && (
+        <div className="loading-overlay">
+          <div className="up-modal" style={{ maxWidth: '520px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
+              <span style={{ fontSize: '1.6rem' }}>🎵</span>
+              <div>
+                <h2 className="font-display up-modal-title" style={{ margin: 0, fontSize: '1.4rem' }}>
+                  Metadados Extraídos
+                </h2>
+                <p style={{ color: 'var(--color-cinza-claro)', fontSize: '13px', marginTop: '2px' }}>
+                  Análise de áudio concluída com sucesso (RF10)
+                </p>
+              </div>
+            </div>
+
+            <div className="up-modal-list" style={{ maxHeight: '48vh', gap: '1rem', marginBottom: '1rem' }}>
+              {faixasResult.map((faixa) => (
+                <div
+                  key={faixa.id_faixa}
+                  style={{
+                    backgroundColor: 'var(--color-cinza-escuro-2)',
+                    borderRadius: '12px',
+                    padding: '1rem',
+                    border: '1px solid var(--color-cinza-escuro-3)'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '0.5rem'
+                    }}
+                  >
+                    <span
+                      style={{
+                        color: 'var(--color-branco)',
+                        fontWeight: 700,
+                        fontSize: '14px',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        maxWidth: '70%'
+                      }}
+                    >
+                      {faixa.nome_arquivo}
+                    </span>
+                    <span className={`status-pill ${faixa.status}`}>
+                      {faixa.status === 'processado'
+                        ? '● Processado'
+                        : faixa.status === 'erro'
+                        ? '✕ Erro'
+                        : '◌ Em análise'}
+                    </span>
+                  </div>
+
+                  {faixa.status === 'processado' ? (
+                    <div className="metadata-grid" style={{ margin: '0.75rem 0 0 0' }}>
+                      <div className="metadata-card">
+                        <span className="metadata-icon">🎵</span>
+                        <span className="metadata-label">Tom</span>
+                        <span className="metadata-value">{formatarTom(faixa.tom)}</span>
+                      </div>
+                      <div className="metadata-card">
+                        <span className="metadata-icon">⏱️</span>
+                        <span className="metadata-label">Ritmo / BPM</span>
+                        <span className="metadata-value">{formatarBpm(faixa.bpm)}</span>
+                      </div>
+                      <div className="metadata-card">
+                        <span className="metadata-icon">⏳</span>
+                        <span className="metadata-label">Duração</span>
+                        <span className="metadata-value">{formatarDuracao(faixa.duracao_segundos)}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={{ color: '#ff6b6b', fontSize: '13px', marginTop: '0.5rem' }}>
+                      Não foi possível extrair os metadados deste áudio.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <p
+              style={{
+                color: 'var(--color-cinza-claro)',
+                fontSize: '12px',
+                marginBottom: '1.25rem',
+                textAlign: 'center'
+              }}
+            >
+              A transcrição completa da cifra (RF09) está em construção. Os metadados já foram salvos!
+            </p>
+
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <button
+                type="button"
+                className="btn btn-full"
+                style={{
+                  background: 'transparent',
+                  border: '1px solid var(--color-cinza-escuro-3)',
+                  color: 'var(--color-branco)'
+                }}
+                onClick={() => {
+                  setShowResultado(false)
+                  setFiles([])
+                  setInstrumento(null)
+                  setStep(1)
+                }}
+              >
+                Novo Envio
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-full"
+                onClick={() => navigate('/dashboard')}
+              >
+                Ver Partituras
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {concluido && (
         <div className="loading-overlay">
           <div className="up-modal">

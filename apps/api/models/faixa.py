@@ -1,23 +1,64 @@
 import json
+import logging
 import uuid
 from pathlib import Path
 from typing import List
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from database.models import Usuario, Faixa, Analise
 from depedencies import get_db, get_current_user
-from analise_audio import analisar_audio
 from schemas.faixaSchema import FaixaResponse, AnaliseResponse
+from service.audio_analysis import analisar_audio
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/faixas", tags=["Faixas"])
 
 UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 FORMATOS_PERMITIDOS = {"mp3", "wav"}
 INSTRUMENTOS = {"violao": "violão", "piano": "piano"}
-MAX_ARQUIVOS = 6
+MAX_ARQUIVOS = 5
 MAX_TAMANHO_MB = 50
+
+
+# ---------------------------------------------------------------------------
+# Background task — executa após o upload ser salvo no disco
+# ---------------------------------------------------------------------------
+
+def _processar_metadados(id_faixa: int, caminho: str, db_factory) -> None:
+    """
+    Executa a análise librosa fora do ciclo de request/response.
+    Atualiza status → 'processando' → 'processado' (ou 'erro').
+    """
+    db: Session = next(db_factory())
+    try:
+        faixa = db.query(Faixa).filter(Faixa.id_faixa == id_faixa).first()
+        if not faixa:
+            return
+
+        faixa.status = "processando"
+        db.commit()
+
+        resultado = analisar_audio(caminho)
+
+        faixa.tom              = resultado["tom"]
+        faixa.bpm              = resultado["bpm"]
+        faixa.duracao_segundos = resultado["duracao_segundos"]
+        faixa.acordes          = resultado["acordes"]
+        faixa.status           = "processado"
+        db.commit()
+
+    except Exception as exc:
+        logger.error("Falha ao analisar faixa %s: %s", id_faixa, exc)
+        try:
+            faixa.status = "erro"
+            db.commit()
+        except Exception:
+            pass
+    finally:
+        db.close()
 
 # Assinaturas de magic bytes para formatos permitidos
 _MAGIC_BYTES: dict[str, list[bytes]] = {
@@ -52,6 +93,7 @@ def listar_faixas(
 
 @router.post("/upload", response_model=List[FaixaResponse], status_code=201)
 async def enviar_faixas(
+    background_tasks: BackgroundTasks,
     arquivos: List[UploadFile] = File(...),
     instrumento: str = Form(...),
     usuario_atual: Usuario = Depends(get_current_user),
@@ -127,6 +169,16 @@ async def enviar_faixas(
     db.commit()
     for faixa in criadas:
         db.refresh(faixa)
+
+    # Dispara análise librosa em background para cada faixa salva
+    for faixa in criadas:
+        background_tasks.add_task(
+            _processar_metadados,
+            faixa.id_faixa,
+            faixa.caminho_arquivo,
+            get_db,
+        )
+
     return criadas
 
 
@@ -151,13 +203,33 @@ def deletar_faixa(
     caminho.unlink(missing_ok=True)
 
 
+@router.get("/{id_faixa}", response_model=FaixaResponse)
+def detalhar_faixa(
+    id_faixa: int,
+    usuario_atual: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Retorna os dados de uma faixa específica. Usado pelo frontend para polling de status (RF10)."""
+    faixa = (
+        db.query(Faixa)
+        .filter(Faixa.id_faixa == id_faixa, Faixa.id_usuario == usuario_atual.id_usuario)
+        .first()
+    )
+    if not faixa:
+        raise HTTPException(status_code=404, detail="Faixa não encontrada.")
+    return faixa
+
+
 @router.get("/{id_faixa}/analise", response_model=AnaliseResponse)
 def obter_analise(
     id_faixa: int,
     usuario_atual: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Devolvendo a análise da faixa. Na primeira consulta analisa e guarda."""
+    """
+    Retorna a análise detalhada da faixa (tom, bpm, duração, acordes).
+    Na primeira consulta, executa a análise via librosa e persiste na tabela analises.
+    """
     faixa = (
         db.query(Faixa)
         .filter(Faixa.id_faixa == id_faixa, Faixa.id_usuario == usuario_atual.id_usuario)
@@ -168,18 +240,20 @@ def obter_analise(
 
     analise = faixa.analise
     if analise is None:
-        resultado = analisar_audio(faixa.caminho_arquivo, faixa.instrumento)
+        resultado = analisar_audio(faixa.caminho_arquivo)
         analise = Analise(
             id_faixa=faixa.id_faixa,
             tom=resultado["tom"],
             bpm=resultado["bpm"],
             duracao_segundos=resultado["duracao_segundos"],
-            acordes=json.dumps(resultado["acordes"]),
+            acordes=json.dumps(resultado["acordes"] or []),
         )
-        faixa.status = "concluído"
+        faixa.status = "processado"
         db.add(analise)
         db.commit()
         db.refresh(analise)
+
+    acordes_lista = json.loads(analise.acordes) if analise.acordes else []
 
     return AnaliseResponse(
         id_faixa=faixa.id_faixa,
@@ -187,6 +261,6 @@ def obter_analise(
         tom=analise.tom,
         bpm=analise.bpm,
         duracao_segundos=analise.duracao_segundos,
-        acordes=json.loads(analise.acordes),
+        acordes=acordes_lista,
         status=faixa.status,
     )
