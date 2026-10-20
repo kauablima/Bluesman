@@ -1,19 +1,20 @@
+"""
+Entrada: caminho do arquivo de áudio e o instrumento.
+Saída: tom (cifra, ex: "Am"), bpm, duracao_segundos e
+       acordes [{inicio, fim, acorde, confiabilidade}].
+
+Delega para service/audio_analysis.py.
+"""
+from service.audio_analysis import analisar_audio as _analisar
+
+
 def analisar_audio(caminho: str, instrumento: str) -> dict:
     """
-    Contrato combinado com o Kauã (cards 24 e 28).
-    Entrada: caminho do arquivo de áudio e o instrumento.
-    Saída: tom (em letra, ex: "Am"), bpm, duracao_segundos e acordes
-    [{"inicio": s, "fim": s, "acorde": "Am"}].
-    Por enquanto devolvendo dados fixos, só para destravar o endpoint e a tela.
+    Wrapper público que mantém a assinatura esperada pelo endpoint e
+    pela background task (models/faixa.py).
+
+    O parâmetro `instrumento` é preservado na assinatura por compatibilidade,
+    mas não altera o processamento de áudio — a análise harmônica é agnóstica
+    ao instrumento na implementação atual.
     """
-    return {
-        "tom": "Am",
-        "bpm": 90.0,
-        "duracao_segundos": 12.0,
-        "acordes": [
-            {"inicio": 0.0, "fim": 3.0, "acorde": "Am"},
-            {"inicio": 3.0, "fim": 6.0, "acorde": "F"},
-            {"inicio": 6.0, "fim": 9.0, "acorde": "C"},
-            {"inicio": 9.0, "fim": 12.0, "acorde": "G"},
-        ],
-    }
+    return _analisar(caminho)
