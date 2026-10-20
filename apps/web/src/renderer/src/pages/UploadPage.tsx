@@ -17,7 +17,7 @@ const INSTRUMENTOS = [
   }
 ]
 
-const MAX_ARQUIVOS = 6
+const MAX_ARQUIVOS = 5
 const MAX_TAMANHO_MB = 50
 
 function UploadPage(): React.JSX.Element {
@@ -45,7 +45,10 @@ function UploadPage(): React.JSX.Element {
 
     const avisos: string[] = []
     const validos = Array.from(newFiles).filter((f) => {
-      if (!/\.(mp3|wav)$/i.test(f.name)) return false
+      if (!/\.(mp3|wav)$/i.test(f.name)) {
+        avisos.push(`"${f.name}" não é um formato suportado. Envie arquivos MP3 ou WAV.`)
+        return false
+      }
       if (f.size > MAX_TAMANHO_MB * 1024 * 1024) {
         avisos.push(`"${f.name}" excede ${MAX_TAMANHO_MB} MB e foi ignorado.`)
         return false
@@ -71,10 +74,12 @@ function UploadPage(): React.JSX.Element {
   }
 
   function escolherInstrumento(inst: (typeof INSTRUMENTOS)[number]): void {
-    setInstrumento(inst)
-    setShowModal(true)
-  }
+    // Piano ainda não está disponível
+    if (inst.valor === 'piano') return
 
+    // Apenas seleciona o instrumento, sem iniciar o envio
+    setInstrumento(inst)
+  }
   // Polling para acompanhar a análise librosa no backend até o status virar 'processado' ou 'erro'
   async function pollFaixas(ids: number[]): Promise<FaixaMetadata[]> {
     const maxTentativas = 20 // Até ~30 segundos (RNF02 estabelece meta de até 5s para <= 50MB)
@@ -210,19 +215,12 @@ function UploadPage(): React.JSX.Element {
                   </button>
                 </div>
               ))}
-              <button
-                type="button"
-                className="btn btn-primary up-continue"
-                onClick={() => setStep(2)}
-              >
-                Continuar
-              </button>
             </div>
           )}
         </>
       )}
 
-      {step === 2 && (
+      {step === 1 && (
         <div className="instrument-selection">
           <div style={{ marginBottom: '3rem' }}>
             {files.map((f, i) => (
@@ -254,9 +252,26 @@ function UploadPage(): React.JSX.Element {
               >
                 <img src={inst.foto} alt={inst.nome} className="instrument-photo" />
                 <div className="instrument-name font-display">{inst.nome}</div>
+                {inst.valor === 'piano' && (
+                  <span className="instrument-coming-soon">Em breve</span>
+                )}
               </div>
             ))}
           </div>
+            {(files.length === 0 || !instrumento) && (
+              <p className="up-form-hint" role="status">
+                {files.length === 0 && 'Adicione pelo menos um arquivo MP3 ou WAV. '}
+                {!instrumento && 'Selecione o instrumento Violão.'}
+              </p>
+            )}
+                    <button
+                      type="button"
+                      className="btn btn-primary up-continue"
+                      disabled={files.length === 0 || !instrumento}
+                      onClick={() => setShowModal(true)}
+                    >
+                      Iniciar transcrição
+                    </button>
         </div>
       )}
 
@@ -305,6 +320,20 @@ function UploadPage(): React.JSX.Element {
               </div>
             )}
             {erro && <p className="up-modal-erro">{erro}</p>}
+
+            {/* Permite voltar à seleção sem perder arquivos ou instrumento */}
+            <button
+              type="button"
+              className="btn btn-ghost btn-full"
+              disabled={isSending}
+              onClick={() => {
+                setShowModal(false)
+                setErro('')
+              }}
+              style={{ marginBottom: '12px' }}
+            >
+              Voltar
+            </button>
             <button
               type="button"
               className="btn btn-primary btn-full"
