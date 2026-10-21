@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../service/api'
 import { FaixaMetadata, formatarTom, formatarBpm, formatarDuracao } from '../utils/audioMetadata'
-import logo from '../assets/logo.png'
 import '../assets/dashboard.css'
 import '../assets/upload.css'
 
@@ -35,19 +34,7 @@ function DashboardPage(): React.JSX.Element {
     }
   }
 
-  // Nome do usuário logado
-  const [userName, setUserName] = useState('')
 
-  // Busca o nome do usuário no endpoint /auth/me ao carregar o dashboard
-  useEffect(() => {
-    const token = localStorage.getItem('@Bluesman:token')
-    if (token) {
-      api
-        .get('/auth/me')
-        .then((res) => setUserName(res.data.nome))
-        .catch(() => setUserName('Usuário'))
-    }
-  }, [])
 
   // Função para buscar as faixas no back-end
   const fetchPartituras = async (): Promise<void> => {
@@ -102,50 +89,8 @@ function DashboardPage(): React.JSX.Element {
   }
 
   return (
-    <div className="dashboard-container">
-      {/* BARRA LATERAL (SIDEBAR) */}
-      <aside className="sidebar">
-        <img src={logo} alt="Bluesman Logo" className="sidebar-logo" />
-
-        <nav className="sidebar-menu">
-          <div className="menu-item">
-            <svg className="menu-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M9 18V5l12-2v13"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-              <circle cx="6" cy="18" r="3" fill="currentColor" />
-              <circle cx="18" cy="16" r="3" fill="currentColor" />
-            </svg>
-            Partituras
-          </div>
-          <Link to="/saiba-mais" style={{ textDecoration: 'none' }}>
-            <div className="menu-item" style={{ color: 'var(--color-cinza-claro)' }}>
-              <svg className="menu-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
-                <path d="M12 11v6M12 7.5v.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              Saiba mais
-            </div>
-          </Link>
-        </nav>
-
-        {/* Perfil clicável com redirecionamento para o ProfileScreen */}
-        <Link to="/profile" style={{ textDecoration: 'none', marginTop: 'auto' }}>
-          <div className="user-profile" style={{ marginTop: 0, cursor: 'pointer' }}>
-            <div className="avatar"></div>
-            <span className="user-name">{userName}</span>
-          </div>
-        </Link>
-        
-      </aside>
-
+    <>
       {/* CONTEÚDO PRINCIPAL */}
-      <main className="dashboard-main">
         <header className="dashboard-header">
           <div className="header-titles">
             <h1 className="welcome-title font-display">Bem-Vindo!</h1>
@@ -267,7 +212,6 @@ function DashboardPage(): React.JSX.Element {
             </p>
           )}
         </section>
-      </main>
 
       {paraExcluir && (
         <div className="loading-overlay">
@@ -364,7 +308,7 @@ function DashboardPage(): React.JSX.Element {
                   }}
                 >
                   <p style={{ color: 'var(--color-cinza-claro)', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>
-                    
+
                     A transcrição visual de cifras está em desenvolvimento.
                   </p>
                 </div>
@@ -429,7 +373,7 @@ function DashboardPage(): React.JSX.Element {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }
 

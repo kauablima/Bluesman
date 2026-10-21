@@ -25,9 +25,16 @@ function UploadLayout({ children }: { children: React.ReactNode }): React.JSX.El
       <aside className="sidebar">
         <img src={logo} alt="Bluesman Logo" className="sidebar-logo" />
         <nav className="sidebar-menu">
+
           <Link to="/dashboard" style={{ textDecoration: 'none' }}>
-            <div className="menu-item" style={{ color: 'var(--color-cinza-claro)' }}>
-              <span style={{ fontSize: '20px' }}>←</span> Voltar
+            <div className="menu-item">
+              Minhas partituras
+            </div>
+          </Link>
+
+          <Link to="/saiba-mais" style={{ textDecoration: 'none' }}>
+            <div className="menu-item">
+              Saiba mais
             </div>
           </Link>
         </nav>

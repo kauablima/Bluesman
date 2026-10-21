@@ -166,4 +166,33 @@
   color: var(--color-cinza-claro);
   font-size: 13px;
   margin-top: 4px;
-}
+}
+
+.dropzone-area {
+  height: 190px;
+  min-height: 190px;
+  padding: 20px 24px;
+}
+
+/* Instrumento indisponível */
+.instrument-coming-soon {
+  display: block;
+  color: var(--color-amarelo-principal);
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: -8px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.instrument-card:has(.instrument-coming-soon) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.up-form-hint {
+  margin: 16px 0;
+  color: var(--color-amarelo-principal);
+  font-size: 14px;
+  text-align: center;
+}
