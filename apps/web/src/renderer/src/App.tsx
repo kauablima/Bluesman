@@ -7,6 +7,7 @@ import UploadPage from './pages/UploadPage'
 import InstitucionalPage from './pages/InstitucionalPage'
 import BluesManLayout from './pages/BluesManLayout'
 import ProfileScreen from './pages/ProfileScreen' // Importei a página do perfil
+import ResultadoPage from './pages/ResultadoPage'
 
 function App(): React.JSX.Element {
   return (
@@ -20,10 +21,8 @@ function App(): React.JSX.Element {
         <Route element={<BluesManLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/upload" element={<UploadPage />} />
-          <Route
-            path="/saiba-mais"
-            element={<InstitucionalPage embedded />}
-          />
+          <Route path="/saiba-mais"element={<InstitucionalPage embedded />} />
+          <Route path="/resultado/:id" element={<ResultadoPage />} />
         </Route>
         {/* Adicionei a rota para tela de perfil */}
         <Route path="/profile" element={<ProfileScreen />} />
