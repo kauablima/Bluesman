@@ -22,6 +22,7 @@ class AcordeItem(BaseModel):
     inicio: float
     fim: float
     acorde: str
+    confiabilidade: Optional[float] = None  # 0.0–1.0 — índice de precisão 
 
 
 class AnaliseResponse(BaseModel):
