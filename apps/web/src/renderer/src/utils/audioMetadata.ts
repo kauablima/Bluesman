@@ -14,6 +14,24 @@ export interface FaixaMetadata {
   acordes?: string | null
   criado_em: string
 }
+// Representa um acorde identificado durante a análise musical
+export interface AcordeItem {
+  inicio: number
+  fim: number
+  acorde: string
+  confiabilidade?: number | null
+}
+
+// Representa o retorno de GET /faixas/{id_faixa}/analise
+export interface AnaliseMetadata {
+  id_faixa: number
+  instrumento: string
+  tom: string | null
+  bpm: number | null
+  duracao_segundos: number | null
+  acordes: AcordeItem[]
+  status: string
+}
 
 /**
  * Mapeamento das notas anglo-saxônicas (cifras) e variações
@@ -90,6 +108,80 @@ export function formatarTom(tom?: string | null): string {
 }
 
 /**
+ * Converte acordes em cifra e nome por extenso.
+ * Aceita notações internacionais e portuguesas.
+ */
+export function formatarAcorde(valor: string): {
+  cifra: string
+  nome: string
+} {
+  const notasPt: Record<string, string> = {
+    'DÓ': 'C', 'DO': 'C',
+    'RÉ': 'D', 'RE': 'D',
+    'MI': 'E',
+    'FÁ': 'F', 'FA': 'F',
+    'SOL': 'G',
+    'LÁ': 'A', 'LA': 'A',
+    'SI': 'B'
+  }
+
+  const texto = valor.trim()
+    .replace(/\s+(minor|menor)$/i, 'm')
+    .replace(/\s+(major|maior)$/i, '')
+
+  const match = texto.match(
+    /^(Dó|Do|Ré|Re|Mi|Fá|Fa|Sol|Lá|La|Si|[A-G])([#b]?)(m7|m|7)?$/i
+  )
+
+  if (!match) {
+    return { cifra: texto, nome: 'Acorde não reconhecido' }
+  }
+
+  const raiz = match[1]
+  const acidente = match[2] || ''
+  const tipo = match[3]?.toLowerCase() || ''
+
+  const nota = notasPt[raiz.toUpperCase()] || raiz.toUpperCase()
+  const cifra = `${nota}${acidente}${tipo}`
+
+  const solfejo =
+    NOTAS_SOLFEJO[`${nota}${acidente}`.toUpperCase()] ||
+    `${NOTAS_SOLFEJO[nota]}${acidente}`
+
+  const nomeNota = solfejo
+    .replace('#', ' sustenido')
+    .replace(/b$/, ' bemol')
+
+  const qualidade =
+    tipo === 'm' ? 'menor' :
+    tipo === '7' ? 'maior com sétima' :
+    tipo === 'm7' ? 'menor com sétima' :
+    'maior'
+
+  return {
+    cifra,
+    nome: `${nomeNota} ${qualidade}`
+  }
+}
+
+/**
+ * Formata o tom musical para a tela de resultados.
+ * Exemplos: "Am" → "Lá menor (Am)"
+ *           "C major" → "Dó maior (C)"
+ */
+export function formatarTomResultado(tom?: string | null): string {
+  if (!tom) return 'Não identificado'
+
+  const { cifra, nome } = formatarAcorde(tom)
+
+  if (nome === 'Acorde não reconhecido') {
+    return formatarTom(tom)
+  }
+
+  return `${nome} (${cifra})`
+}
+
+/**
  * Formata o BPM arredondando para inteiro com unidade.
  */
 export function formatarBpm(bpm?: number | null): string {
@@ -105,4 +197,19 @@ export function formatarDuracao(segundos?: number | null): string {
   const minutos = Math.floor(segundos / 60)
   const segRestantes = Math.floor(segundos % 60)
   return `${minutos.toString().padStart(2, '0')}:${segRestantes.toString().padStart(2, '0')}`
+}
+
+/**
+ * Formata o tempo dos acordes com precisão de centésimos.
+ * Exemplo: 1.25 segundos -> 00:01,25
+ */
+export function formatarTempoAcorde(segundos: number): string {
+  if (!Number.isFinite(segundos) || segundos < 0) return '--:--'
+
+  const centesimosTotais = Math.round(segundos * 100)
+  const minutos = Math.floor(centesimosTotais / 6000)
+  const segundosRestantes = Math.floor((centesimosTotais % 6000) / 100)
+  const centesimos = centesimosTotais % 100
+
+  return `${String(minutos).padStart(2, '0')}:${String(segundosRestantes).padStart(2, '0')},${String(centesimos).padStart(2, '0')}`
 }

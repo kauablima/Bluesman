@@ -130,7 +130,7 @@ function DashboardPage(): React.JSX.Element {
               <div
                 key={score.id_faixa}
                 className="score-grid-layout faixa-cols score-row"
-                onClick={() => setAvisoCifra(score)}
+                onClick={() => navigate(`/resultado/${score.id_faixa}`)}
               >
                 <div className="score-title-col">
                   <div
