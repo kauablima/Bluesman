@@ -12,10 +12,6 @@ logger = logging.getLogger(__name__)
 
 _NOTAS_PT = ["Dó", "Dó#", "Ré", "Ré#", "Mi", "Fá", "Fá#", "Sol", "Sol#", "Lá", "Lá#", "Si"]
 
-# ---------------------------------------------------------------------------
-# Templates cromáticos normalizados para os 24 acordes principais
-# (12 maiores + 12 menores) — representação binária dos graus do acorde
-# ---------------------------------------------------------------------------
 def _build_templates() -> dict[str, np.ndarray]:
     """Constrói um dicionário {nome_acorde: vetor_chroma_12} normalizado."""
     # Graus (semitons a partir da fundamental): maior = [0,4,7] | menor = [0,3,7]
@@ -24,6 +20,7 @@ def _build_templates() -> dict[str, np.ndarray]:
 
     templates: dict[str, np.ndarray] = {}
     for i, nota in enumerate(_NOTAS_PT):
+        
         # Acorde maior
         vec_maior = np.zeros(12)
         for g in graus_maior:
@@ -45,45 +42,138 @@ _TEMPLATES = _build_templates()
 _HOP_LENGTH = 2048
 
 
-def _detectar_tom(y: np.ndarray, sr: int) -> str:
+# Perfis Krumhansl-Kessler (weights empíricos para cada grau da escala)
+_KK_MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
+_KK_MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
+
+def _kk_score(y: np.ndarray, sr: int, tuning: float = 0.0) -> tuple[str, float]:
+    """Computa (tom, score) pela correlação Krumhansl-Kessler. Uso interno."""
+    chroma = librosa.feature.chroma_cqt(y=y, sr=sr, tuning=tuning)
+    energia = chroma.mean(axis=1)
+    melhor_tom = ""
+    melhor_score = -1.0
+    for shift in range(12):
+        perfil_rotado = np.roll(energia, -shift)
+
+        corr_major = float(np.corrcoef(perfil_rotado, _KK_MAJOR)[0, 1])
+        if np.isfinite(corr_major) and corr_major > melhor_score:
+            melhor_score = corr_major
+            melhor_tom = _NOTAS_PT[shift]
+
+        corr_minor = float(np.corrcoef(perfil_rotado, _KK_MINOR)[0, 1])
+        if np.isfinite(corr_minor) and corr_minor > melhor_score:
+            melhor_score = corr_minor
+            melhor_tom = f"{_NOTAS_PT[shift]}m"
+
+    return melhor_tom, melhor_score
+
+
+def _detectar_tom(y: np.ndarray, sr: int, tuning: float = 0.0) -> str:
     """
-    Detecta o tom dominante usando o chromagrama CQT.
+    Detecta o tom usando chroma CQT + perfis Krumhansl-Kessler.
 
-    Heurística:
-    - Nota com maior energia acumulada é a tônica.
-    - Compara 3ª maior (4 semitons) vs 3ª menor (3 semitons) para definir modo.
-
-    Retorna a tonalidade com nome em português, ex: 'Lám', 'Dó', 'Sol#m'.
+    Parâmetros:
+        y: sinal harmônico (após HPSS) — sem percussão.
+        tuning: desvio de afinação em semitons (de estimate_tuning).
     """
-    chroma = librosa.feature.chroma_cqt(y=y, sr=sr)
-    energia = chroma.mean(axis=1)          # (12,) — média por nota
-    idx = int(np.argmax(energia))
+    tom, _ = _kk_score(y, sr, tuning)
+    return tom
 
-    terça_maior = energia[(idx + 4) % 12]
-    terça_menor = energia[(idx + 3) % 12]
-    sufixo = "" if terça_maior >= terça_menor else "m"
 
-    return f"{_NOTAS_PT[idx]}{sufixo}"
+def _tom_por_votacao(acordes: list[dict]) -> str | None:
+    """
+    Deriva a tonalidade a partir dos acordes detectados frame a frame.
+
+    Lógica:
+    1. Agrupa ocorrências por acorde.
+    2. Identifica as raízes mais frequentes.
+    3. Para cada raiz candidata, avalia a coerência harmônica diatônica:
+       - Escala Maior (I, ii, iii, IV, V, vi)
+       - Escala Menor (i, III, iv, v, V_harm, VI, VII)
+       O modo com maior suporte harmônico global vence.
+    """
+    from collections import Counter, defaultdict
+
+    if not acordes: 
+        return None
+
+    contagem: Counter = Counter(seg["acorde"] for seg in acordes)
+
+    por_raiz: dict[str, int] = defaultdict(int)
+    for acorde, qtd in contagem.items():
+        raiz = acorde.rstrip("m")
+        if raiz in _NOTAS_PT:
+            por_raiz[raiz] += qtd
+
+    if not por_raiz:
+        return None
+
+    raizes_ordenadas = sorted(por_raiz, key=por_raiz.__getitem__, reverse=True)
+
+    melhor_tom = None
+    melhor_score = -1
+
+    for raiz in raizes_ordenadas[:3]:
+        idx = _NOTAS_PT.index(raiz)
+
+        # Diatônicos de Maior:
+        # I (raiz), ii ((idx+2)%12 + m), iii ((idx+4)%12 + m), IV ((idx+5)%12), V ((idx+7)%12), vi ((idx+9)%12 + m)
+        acordes_maior = [
+            raiz,
+            f"{_NOTAS_PT[(idx + 2) % 12]}m",
+            f"{_NOTAS_PT[(idx + 4) % 12]}m",
+            _NOTAS_PT[(idx + 5) % 12],
+            _NOTAS_PT[(idx + 7) % 12],
+            f"{_NOTAS_PT[(idx + 9) % 12]}m",
+        ]
+        score_maior = sum(contagem.get(ac, 0) for ac in acordes_maior)
+
+        # Diatônicos de Menor (natural + harmônica):
+        # i (raiz + m), III ((idx+3)%12), iv ((idx+5)%12 + m), v ((idx+7)%12 + m), V ((idx+7)%12), VI ((idx+8)%12), VII ((idx+10)%12)
+        acordes_menor = [
+            f"{raiz}m",
+            _NOTAS_PT[(idx + 3) % 12],
+            f"{_NOTAS_PT[(idx + 5) % 12]}m",
+            f"{_NOTAS_PT[(idx + 7) % 12]}m",
+            _NOTAS_PT[(idx + 7) % 12],
+            _NOTAS_PT[(idx + 8) % 12],
+            _NOTAS_PT[(idx + 10) % 12],
+        ]
+        score_menor = sum(contagem.get(ac, 0) for ac in acordes_menor)
+
+        if score_menor > score_maior and score_menor > melhor_score:
+            melhor_score = score_menor
+            melhor_tom = f"{raiz}m"
+        elif score_maior >= score_menor and score_maior > melhor_score:
+            melhor_score = score_maior
+            melhor_tom = raiz
+
+    return melhor_tom or raizes_ordenadas[0]
+
 
 
 # ---------------------------------------------------------------------------
 # Reconhecimento de acordes ao longo do tempo (RF09)
 # ---------------------------------------------------------------------------
-def _detectar_acordes(y: np.ndarray, sr: int) -> list[dict]:
+def _detectar_acordes(y: np.ndarray, sr: int, tuning: float = 0.0) -> list[dict]:
     """
     Detecta acordes ao longo do tempo via template matching sobre chroma CQT.
 
     Algoritmo:
-    1. Extrai chroma CQT a cada _HOP_LENGTH amostras.
+    1. Extrai chroma CQT a cada _HOP_LENGTH amostras (sinal harmônico).
     2. Para cada frame, calcula a correlação (produto interno) com os 24
        templates e escolhe o acorde de maior pontuação.
     3. Agrupa frames consecutivos com o mesmo acorde em segmentos contínuos.
     4. Calcula a confiabilidade média do segmento (0.0–1.0).
 
+    Parâmetros:
+        y: sinal harmônico (após HPSS) — sem percussão.
+        tuning: desvio de afinação em semitons (de estimate_tuning).
+
     Retorna:
         Lista de dicts [{inicio, fim, acorde, confiabilidade}].
     """
-    chroma = librosa.feature.chroma_cqt(y=y, sr=sr, hop_length=_HOP_LENGTH)
+    chroma = librosa.feature.chroma_cqt(y=y, sr=sr, hop_length=_HOP_LENGTH, tuning=tuning)
     n_frames = chroma.shape[1]
     times = librosa.frames_to_time(
         np.arange(n_frames), sr=sr, hop_length=_HOP_LENGTH
@@ -161,19 +251,41 @@ def analisar_audio(caminho: str | Path) -> dict:
         raise FileNotFoundError(f"Arquivo não encontrado: {caminho}")
 
     try:
-        # sr=None preserva o sample rate original do arquivo
-        y, sr = librosa.load(str(caminho), sr=None, mono=True)
+        # sr=22050 normaliza o sample rate para consistência na análise
+        y, sr = librosa.load(str(caminho), sr=22050, mono=True)
     except Exception as exc:
         raise RuntimeError(f"Erro ao decodificar '{caminho.name}': {exc}") from exc
 
     duracao = float(librosa.get_duration(y=y, sr=sr))
 
-    # beat_track retorna (tempo_escalar_ou_array, beats)
-    tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+    # 1. Afinação dinâmica — alinha bins do chroma com a afinação real da gravação
+    tuning = float(librosa.estimate_tuning(y=y, sr=sr))
+
+    # 2. Separação harmônico-percussiva (HPSS)
+    #    y_harm → cordas, piano, voz  (entrada para tom e acordes)
+    #    y_perc → bateria, percussão  (entrada para BPM — onsets mais nítidos)
+    y_harm, y_perc = librosa.effects.hpss(y)
+
+    # 3. BPM via onset do sinal percussivo puro — batidas mais nítidas
+    onset_env = librosa.onset.onset_strength(y=y_perc, sr=sr, aggregate=np.median)
+    tempo = librosa.feature.tempo(
+        onset_envelope=onset_env, sr=sr,
+        start_bpm=120.0, ac_size=8.0,
+    )
     bpm = float(np.atleast_1d(tempo)[0])
 
-    tom = _detectar_tom(y, sr)
-    acordes = _detectar_acordes(y, sr)
+    # 4. Tom e acordes no sinal harmônico + tuning corrigido
+    tom_kk  = _detectar_tom(y_harm, sr, tuning)
+    acordes = _detectar_acordes(y_harm, sr, tuning)
+
+    # 5. Hibridização: valida o tom KK com votação dos acordes detectados
+    tom_votos = _tom_por_votacao(acordes)
+    if tom_votos is not None:
+        # Prefere o resultado por votação (mais direto e robusto para música real)
+        tom = tom_votos
+        logger.debug("Tom por votação=%s  Tom KK=%s", tom_votos, tom_kk)
+    else:
+        tom = tom_kk
 
     logger.info(
         "Análise concluída: tom=%s bpm=%.1f dur=%.1fs acordes=%d segmentos",
