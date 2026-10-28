@@ -278,14 +278,14 @@ def analisar_audio(caminho: str | Path) -> dict:
     tom_kk  = _detectar_tom(y_harm, sr, tuning)
     acordes = _detectar_acordes(y_harm, sr, tuning)
 
-    # 5. Hibridização: valida o tom KK com votação dos acordes detectados
+    # 5. Tom: usa o resultado do KK. A votação por acordes ficou só no log, pois
+    #    sobrescrevia o KK e piorou o resultado em My Sweet Lord (ver PR).
+    #    Para reativar, descomentar o bloco abaixo.
+    tom = tom_kk
     tom_votos = _tom_por_votacao(acordes)
-    if tom_votos is not None:
-        # Prefere o resultado por votação (mais direto e robusto para música real)
-        tom = tom_votos
-        logger.debug("Tom por votação=%s  Tom KK=%s", tom_votos, tom_kk)
-    else:
-        tom = tom_kk
+    logger.debug("Tom KK=%s  Tom por votação=%s (não usado)", tom_kk, tom_votos)
+    # if tom_votos is not None:
+    #     tom = tom_votos
 
     logger.info(
         "Análise concluída: tom=%s bpm=%.1f dur=%.1fs acordes=%d segmentos",
