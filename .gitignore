@@ -7,3 +7,5 @@ dist/
 .vite/
 apps/api/uploads/
 apps/api/uploads/
+
+.idea/

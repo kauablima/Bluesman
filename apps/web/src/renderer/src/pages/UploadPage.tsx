@@ -376,7 +376,7 @@ function UploadPage(): React.JSX.Element {
                   backgroundColor: 'var(--color-amarelo-principal)'
                 }}
               />
-              Análise musical em andamento (RF10)
+              Análise musical em andamento
             </div>
           </div>
         </div>
@@ -393,7 +393,7 @@ function UploadPage(): React.JSX.Element {
                   Metadados Extraídos
                 </h2>
                 <p style={{ color: 'var(--color-cinza-claro)', fontSize: '13px', marginTop: '2px' }}>
-                  Análise de áudio concluída com sucesso (RF10)
+                  Análise de áudio concluída com sucesso
                 </p>
               </div>
             </div>
@@ -474,7 +474,7 @@ function UploadPage(): React.JSX.Element {
                 textAlign: 'center'
               }}
             >
-              A transcrição completa da cifra (RF09) está em construção. Os metadados já foram salvos!
+            Os acordes já foram identificados e os metadados musicais foram salvos.
             </p>
 
             <div style={{ display: 'flex', gap: '0.75rem' }}>
@@ -510,11 +510,7 @@ function UploadPage(): React.JSX.Element {
       {concluido && (
         <div className="loading-overlay">
           <div className="up-modal">
-            <h2 className="font-display up-modal-title">Transcrição em construção</h2>
-            <p style={{ color: 'var(--color-cinza-claro)', fontSize: '14px', marginBottom: '1.5rem' }}>
-              A partir daqui você veria a cifra transcrita do seu áudio, mas essa tela ainda está
-              em construção. Suas faixas já estão salvas na página inicial.
-            </p>
+            <h2 className="font-display up-modal-title">Acordes identificados</h2>
             <button
               type="button"
               className="btn btn-primary btn-full"
