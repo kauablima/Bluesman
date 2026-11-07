@@ -7,6 +7,7 @@ from pathlib import Path
 
 import librosa
 import numpy as np
+import scipy.ndimage
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +39,11 @@ def _build_templates() -> dict[str, np.ndarray]:
 
 _TEMPLATES = _build_templates()
 
-# Tamanho do hop em amostras — ~0,5 s para sr=22 050
+# Tamanho do hop em amostras (~93 ms para sr=22 050)
 _HOP_LENGTH = 2048
+
+# Limiar de duração mínima para um acorde estável (~0,5 s)
+_DURACAO_MINIMA_ACORDE_S = 0.5
 
 
 # Perfis Krumhansl-Kessler (weights empíricos para cada grau da escala)
@@ -92,18 +96,22 @@ def _tom_por_votacao(acordes: list[dict]) -> str | None:
        - Escala Menor (i, III, iv, v, V_harm, VI, VII)
        O modo com maior suporte harmônico global vence.
     """
-    from collections import Counter, defaultdict
+    from collections import defaultdict
 
     if not acordes: 
         return None
 
-    contagem: Counter = Counter(seg["acorde"] for seg in acordes)
+    # Pondera o suporte harmônico pela duração efetiva de cada segmento
+    contagem: dict[str, float] = defaultdict(float)
+    for seg in acordes:
+        dur = max(seg["fim"] - seg["inicio"], 0.05)
+        contagem[seg["acorde"]] += dur
 
-    por_raiz: dict[str, int] = defaultdict(int)
-    for acorde, qtd in contagem.items():
+    por_raiz: dict[str, float] = defaultdict(float)
+    for acorde, peso in contagem.items():
         raiz = acorde.rstrip("m")
         if raiz in _NOTAS_PT:
-            por_raiz[raiz] += qtd
+            por_raiz[raiz] += peso
 
     if not por_raiz:
         return None
@@ -153,18 +161,149 @@ def _tom_por_votacao(acordes: list[dict]) -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Reconhecimento de acordes ao longo do tempo (RF09)
+# Reconhecimento e pós-processamento de acordes ao longo do tempo (RF09)
 # ---------------------------------------------------------------------------
+def _fundir_segmentos_iguais(segmentos: list[dict]) -> list[dict]:
+    """Funde segmentos adjacentes com o mesmo acorde, recalculando a confiabilidade ponderada."""
+    if not segmentos:
+        return []
+
+    fundidos = [dict(segmentos[0])]
+    for seg in segmentos[1:]:
+        ultimo = fundidos[-1]
+        if seg["acorde"] == ultimo["acorde"]:
+            dur_ant = max(ultimo["fim"] - ultimo["inicio"], 0.001)
+            dur_nov = max(seg["fim"] - seg["inicio"], 0.001)
+            dur_total = dur_ant + dur_nov
+            conf = (ultimo["confiabilidade"] * dur_ant + seg["confiabilidade"] * dur_nov) / dur_total
+            ultimo["fim"] = float(round(seg["fim"], 3))
+            ultimo["confiabilidade"] = float(round(conf, 4))
+        else:
+            fundidos.append(dict(seg))
+
+    return fundidos
+
+
+def _remover_intrusos(segmentos: list[dict], duracao_minima: float = _DURACAO_MINIMA_ACORDE_S) -> list[dict]:
+    """
+    Remove acordes intrusos curtos entre dois acordes iguais (padrão A -> B -> A).
+    Se B tiver duração < duracao_minima, ele é absorvido em A.
+    """
+    if len(segmentos) < 3:
+        return segmentos
+
+    alterou = True
+    atual = segmentos
+    while alterou and len(atual) >= 3:
+        alterou = False
+        novo = [dict(atual[0])]
+        i = 1
+        while i < len(atual) - 1:
+            prev = novo[-1]
+            curr = atual[i]
+            nxt = atual[i + 1]
+            dur_curr = curr["fim"] - curr["inicio"]
+
+            if prev["acorde"] == nxt["acorde"] and dur_curr < duracao_minima:
+                # Intruso detectado! Une prev + curr + nxt em um único segmento do acorde prev
+                dur_prev = max(prev["fim"] - prev["inicio"], 0.001)
+                dur_nxt = max(nxt["fim"] - nxt["inicio"], 0.001)
+                dur_total = dur_prev + dur_curr + dur_nxt
+                conf = (
+                    prev["confiabilidade"] * dur_prev
+                    + curr["confiabilidade"] * dur_curr
+                    + nxt["confiabilidade"] * dur_nxt
+                ) / dur_total
+                prev["fim"] = float(round(nxt["fim"], 3))
+                prev["confiabilidade"] = float(round(conf, 4))
+                i += 2
+                alterou = True
+            else:
+                novo.append(dict(curr))
+                i += 1
+
+        if i == len(atual) - 1:
+            novo.append(dict(atual[-1]))
+
+        atual = _fundir_segmentos_iguais(novo)
+
+    return atual
+
+
+def _absorver_segmentos_curtos(segmentos: list[dict], duracao_minima: float = _DURACAO_MINIMA_ACORDE_S) -> list[dict]:
+    """
+    Descarta trechos menores que duracao_minima e os absorve no acorde vizinho.
+    - Se intermediário: absorve no vizinho mais longo.
+    - Se no início: absorve no próximo acorde.
+    - Se no final: absorve no acorde anterior.
+    """
+    if len(segmentos) <= 1:
+        return segmentos
+
+    alterou = True
+    atual = [dict(s) for s in segmentos]
+    while alterou and len(atual) > 1:
+        alterou = False
+        i = 0
+        while i < len(atual):
+            dur = atual[i]["fim"] - atual[i]["inicio"]
+            if dur < duracao_minima:
+                alterou = True
+                if i == 0:
+                    # Início da faixa: absorve no próximo
+                    atual[1]["inicio"] = float(round(atual[0]["inicio"], 3))
+                    atual.pop(0)
+                elif i == len(atual) - 1:
+                    # Fim da faixa: absorve no anterior
+                    atual[i - 1]["fim"] = float(round(atual[i]["fim"], 3))
+                    atual.pop(i)
+                else:
+                    # Intermediário: absorve no vizinho com maior duração
+                    dur_prev = atual[i - 1]["fim"] - atual[i - 1]["inicio"]
+                    dur_next = atual[i + 1]["fim"] - atual[i + 1]["inicio"]
+                    if dur_prev >= dur_next:
+                        atual[i - 1]["fim"] = float(round(atual[i]["fim"], 3))
+                    else:
+                        atual[i + 1]["inicio"] = float(round(atual[i]["inicio"], 3))
+                    atual.pop(i)
+
+                atual = _fundir_segmentos_iguais(atual)
+                break
+            i += 1
+
+    return atual
+
+
+def _pos_processar_segmentos(segmentos: list[dict], duracao_minima: float = _DURACAO_MINIMA_ACORDE_S) -> list[dict]:
+    """Aplica o pipeline completo de pós-processamento sobre os segmentos."""
+    if not segmentos:
+        return []
+
+    # 1. Garante fusão inicial de idênticos
+    segs = _fundir_segmentos_iguais(segmentos)
+
+    # 2. Remove intrusos do tipo A -> B -> A com duração < duracao_minima
+    segs = _remover_intrusos(segs, duracao_minima=duracao_minima)
+
+    # 3. Absorve trechos curtos restantes no vizinho
+    segs = _absorver_segmentos_curtos(segs, duracao_minima=duracao_minima)
+
+    # 4. Fusão final de garantia
+    return _fundir_segmentos_iguais(segs)
+
+
 def _detectar_acordes(y: np.ndarray, sr: int, tuning: float = 0.0) -> list[dict]:
     """
-    Detecta acordes ao longo do tempo via template matching sobre chroma CQT.
+    Detecta acordes ao longo do tempo via template matching sobre chroma CQT com pós-processamento.
 
     Algoritmo:
     1. Extrai chroma CQT a cada _HOP_LENGTH amostras (sinal harmônico).
-    2. Para cada frame, calcula a correlação (produto interno) com os 24
-       templates e escolhe o acorde de maior pontuação.
-    3. Agrupa frames consecutivos com o mesmo acorde em segmentos contínuos.
-    4. Calcula a confiabilidade média do segmento (0.0–1.0).
+    2. Suaviza temporalmente o cromagrama via filtro mediano (~0,5 s) para reduzir ruído/transientes.
+    3. Para cada frame, calcula a correlação (produto interno) com os 24
+       templates e escolhe o acorde de maior pontuação (padrão em português).
+    4. Agrupa frames consecutivos com o mesmo acorde em segmentos contínuos.
+    5. Pós-processa: funde intrusos curtos e absorve micro-trechos (< 0,5 s) no vizinho.
+    6. Calcula a confiabilidade média ponderada do segmento (0.0–1.0).
 
     Parâmetros:
         y: sinal harmônico (após HPSS) — sem percussão.
@@ -175,6 +314,18 @@ def _detectar_acordes(y: np.ndarray, sr: int, tuning: float = 0.0) -> list[dict]
     """
     chroma = librosa.feature.chroma_cqt(y=y, sr=sr, hop_length=_HOP_LENGTH, tuning=tuning)
     n_frames = chroma.shape[1]
+    if n_frames == 0:
+        return []
+
+    # Suavização temporal do chroma via filtro mediano
+    # Frame duration: _HOP_LENGTH / sr ≈ 0.09287s. Janela de 5 frames ≈ 0.46s.
+    if n_frames >= 3:
+        win_len = min(5, n_frames)
+        if win_len % 2 == 0:
+            win_len -= 1
+        if win_len >= 3:
+            chroma = scipy.ndimage.median_filter(chroma, size=(1, win_len))
+
     times = librosa.frames_to_time(
         np.arange(n_frames), sr=sr, hop_length=_HOP_LENGTH
     )
@@ -217,6 +368,9 @@ def _detectar_acordes(y: np.ndarray, sr: int, tuning: float = 0.0) -> list[dict]
             })
 
         idx = fim_idx
+
+    # Consolidação e eliminação de fragmentação (RF09)
+    segmentos = _pos_processar_segmentos(segmentos, duracao_minima=_DURACAO_MINIMA_ACORDE_S)
 
     return segmentos
 
