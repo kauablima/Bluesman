@@ -96,22 +96,18 @@ def _tom_por_votacao(acordes: list[dict]) -> str | None:
        - Escala Menor (i, III, iv, v, V_harm, VI, VII)
        O modo com maior suporte harmônico global vence.
     """
-    from collections import defaultdict
+    from collections import Counter, defaultdict
 
     if not acordes: 
         return None
 
-    # Pondera o suporte harmônico pela duração efetiva de cada segmento
-    contagem: dict[str, float] = defaultdict(float)
-    for seg in acordes:
-        dur = max(seg["fim"] - seg["inicio"], 0.05)
-        contagem[seg["acorde"]] += dur
+    contagem: Counter = Counter(seg["acorde"] for seg in acordes)
 
-    por_raiz: dict[str, float] = defaultdict(float)
-    for acorde, peso in contagem.items():
+    por_raiz: dict[str, int] = defaultdict(int)
+    for acorde, qtd in contagem.items():
         raiz = acorde.rstrip("m")
         if raiz in _NOTAS_PT:
-            por_raiz[raiz] += peso
+            por_raiz[raiz] += qtd
 
     if not por_raiz:
         return None
