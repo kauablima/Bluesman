@@ -28,6 +28,10 @@ from service.audio_analysis import (
     _build_templates,
     _detectar_acordes,
     _detectar_tom,
+    _fundir_segmentos_iguais,
+    _remover_intrusos,
+    _absorver_segmentos_curtos,
+    _pos_processar_segmentos,
     analisar_audio,
 )
 
@@ -200,6 +204,98 @@ class TestDetectarAcordes:
         # Frames silenciosos são filtrados — nenhum "N/A" deve aparecer
         for item in resultado:
             assert item["acorde"] != "N/A"
+
+
+# ---------------------------------------------------------------------------
+# Testes de Pós-Processamento e Eliminação de Fragmentação (RF09)
+# ---------------------------------------------------------------------------
+class TestPosProcessamentoAcordes:
+    def test_fundir_segmentos_iguais_consecutivos(self):
+        segs = [
+            {"inicio": 0.0, "fim": 1.0, "acorde": "Dó", "confiabilidade": 0.8},
+            {"inicio": 1.0, "fim": 2.5, "acorde": "Dó", "confiabilidade": 0.9},
+            {"inicio": 2.5, "fim": 4.0, "acorde": "Sol", "confiabilidade": 0.85},
+        ]
+        res = _fundir_segmentos_iguais(segs)
+        assert len(res) == 2
+        assert res[0]["acorde"] == "Dó"
+        assert res[0]["inicio"] == 0.0
+        assert res[0]["fim"] == 2.5
+        assert res[1]["acorde"] == "Sol"
+        assert res[1]["inicio"] == 2.5
+        assert res[1]["fim"] == 4.0
+
+    def test_remover_intruso_curto_entre_acordes_iguais(self):
+        # Dó (2.0s) -> Ré (0.2s) -> Dó (2.0s) ==> Dó (4.2s)
+        segs = [
+            {"inicio": 0.0, "fim": 2.0, "acorde": "Dó", "confiabilidade": 0.80},
+            {"inicio": 2.0, "fim": 2.2, "acorde": "Ré", "confiabilidade": 0.50},
+            {"inicio": 2.2, "fim": 4.2, "acorde": "Dó", "confiabilidade": 0.85},
+        ]
+        res = _remover_intrusos(segs, duracao_minima=0.5)
+        assert len(res) == 1
+        assert res[0]["acorde"] == "Dó"
+        assert res[0]["inicio"] == 0.0
+        assert res[0]["fim"] == 4.2
+
+    def test_intruso_longo_nao_e_removido(self):
+        # Dó (2.0s) -> Ré (1.2s) -> Dó (2.0s) ==> permanece com 3 segmentos
+        segs = [
+            {"inicio": 0.0, "fim": 2.0, "acorde": "Dó", "confiabilidade": 0.80},
+            {"inicio": 2.0, "fim": 3.2, "acorde": "Ré", "confiabilidade": 0.75},
+            {"inicio": 3.2, "fim": 5.2, "acorde": "Dó", "confiabilidade": 0.85},
+        ]
+        res = _remover_intrusos(segs, duracao_minima=0.5)
+        assert len(res) == 3
+
+    def test_absorver_segmento_curto_intermediario_no_vizinho_mais_longo(self):
+        # Dó (3.0s) -> Mi (0.3s) -> Sol (1.0s) ==> Dó deve absorver Mi (Dó é mais longo)
+        segs = [
+            {"inicio": 0.0, "fim": 3.0, "acorde": "Dó", "confiabilidade": 0.80},
+            {"inicio": 3.0, "fim": 3.3, "acorde": "Mi", "confiabilidade": 0.50},
+            {"inicio": 3.3, "fim": 4.3, "acorde": "Sol", "confiabilidade": 0.75},
+        ]
+        res = _absorver_segmentos_curtos(segs, duracao_minima=0.5)
+        assert len(res) == 2
+        assert res[0]["acorde"] == "Dó"
+        assert res[0]["fim"] == 3.3
+        assert res[1]["acorde"] == "Sol"
+        assert res[1]["inicio"] == 3.3
+
+    def test_absorver_segmento_curto_no_inicio(self):
+        # Ré (0.2s) -> Sol (2.0s) ==> Sol (2.2s)
+        segs = [
+            {"inicio": 0.0, "fim": 0.2, "acorde": "Ré", "confiabilidade": 0.40},
+            {"inicio": 0.2, "fim": 2.2, "acorde": "Sol", "confiabilidade": 0.85},
+        ]
+        res = _absorver_segmentos_curtos(segs, duracao_minima=0.5)
+        assert len(res) == 1
+        assert res[0]["acorde"] == "Sol"
+        assert res[0]["inicio"] == 0.0
+        assert res[0]["fim"] == 2.2
+
+    def test_absorver_segmento_curto_no_fim(self):
+        # Sol (2.0s) -> Lá (0.3s) ==> Sol (2.3s)
+        segs = [
+            {"inicio": 0.0, "fim": 2.0, "acorde": "Sol", "confiabilidade": 0.85},
+            {"inicio": 2.0, "fim": 2.3, "acorde": "Lá", "confiabilidade": 0.40},
+        ]
+        res = _absorver_segmentos_curtos(segs, duracao_minima=0.5)
+        assert len(res) == 1
+        assert res[0]["acorde"] == "Sol"
+        assert res[0]["inicio"] == 0.0
+        assert res[0]["fim"] == 2.3
+
+    def test_segmento_curto_unico_preservado(self):
+        # Áudio curtíssimo com um único segmento < 0.5s não deve ser descartado
+        segs = [
+            {"inicio": 0.0, "fim": 0.3, "acorde": "Mi", "confiabilidade": 0.60},
+        ]
+        res = _pos_processar_segmentos(segs, duracao_minima=0.5)
+        assert len(res) == 1
+        assert res[0]["acorde"] == "Mi"
+        assert res[0]["inicio"] == 0.0
+        assert res[0]["fim"] == 0.3
 
 
 # ---------------------------------------------------------------------------
