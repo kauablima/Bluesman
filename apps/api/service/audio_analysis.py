@@ -50,6 +50,57 @@ _DURACAO_MINIMA_ACORDE_S = 0.5
 _KK_MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
 _KK_MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
 
+# Perfis de tom (peso de cada grau a partir da tônica), por modo
+PERFIS_TOM = {
+    "kk": {  # Krumhansl-Kessler (1982)
+        "maior": _KK_MAJOR.tolist(),
+        "menor": _KK_MINOR.tolist(),
+    },
+    "temperley": {  # Temperley (1999)
+        "maior": [5.0, 2.0, 3.5, 2.0, 4.5, 4.0, 2.0, 4.5, 2.0, 3.5, 1.5, 4.0],
+        "menor": [5.0, 2.0, 3.5, 4.5, 2.0, 4.0, 2.0, 4.5, 3.5, 2.0, 1.5, 4.0],
+    },
+}
+
+# Abaixo dessa confiança o tom é só uma estimativa (card 31, RF11)
+LIMIAR_CONFIANCA_TOM = 0.02
+
+
+def correlacoes_tom(classes: np.ndarray, perfil: str) -> dict[tuple[int, str], float]:
+    """Correlação das 12 classes de altura com o perfil rodado para cada um dos 24 tons (tônica, modo)."""
+    return {
+        (t, modo): np.corrcoef(classes, np.roll(pesos, t))[0, 1]
+        for modo, pesos in PERFIS_TOM[perfil].items() for t in range(12)
+    }
+
+
+def relativo(t: int, modo: str) -> tuple[int, str]:
+    return ((t + 9) % 12, "menor") if modo == "maior" else ((t + 3) % 12, "maior")
+
+
+def detectar_tom(chroma: np.ndarray, perfil: str = "media") -> tuple[str | None, str | None, float]:
+    """Tônica (nome em português), modo ("maior"/"menor") e confiança, correlacionando a média do
+    chroma com os perfis de tom. "media" (o padrão) faz a média das correlações KK e Temperley em
+    cada tom; "kk" e "temperley" usam um perfil só. A confiança é a correlação do melhor tom
+    menos a do melhor concorrente com outra armadura (o relativo fica de fora: a armadura é a mesma)."""
+    classes = chroma.mean(axis=1)
+    if np.ptp(classes) == 0:  # silêncio ou chroma plano: não há tom
+        return None, None, 0.0
+    if perfil == "media":
+        kk, te = correlacoes_tom(classes, "kk"), correlacoes_tom(classes, "temperley")
+        corr = {k: (kk[k] + te[k]) / 2 for k in kk}
+    else:
+        corr = correlacoes_tom(classes, perfil)
+    t, modo = max(corr, key=corr.get)
+    concorrente = max(r for k, r in corr.items() if k not in ((t, modo), relativo(t, modo)))
+    return _NOTAS_PT[t], modo, round(float(corr[(t, modo)] - concorrente), 3)
+
+
+def _nome_tom(tonica: str | None, modo: str | None) -> str:
+    """'Dó#' + 'menor' -> 'Dó#m' (contrato do campo tom); sem tom, string vazia."""
+    return "" if tonica is None else tonica + ("m" if modo == "menor" else "")
+
+
 def _kk_score(y: np.ndarray, sr: int, tuning: float = 0.0) -> tuple[str, float]:
     """Computa (tom, score) pela correlação Krumhansl-Kessler. Uso interno."""
     chroma = librosa.feature.chroma_cqt(y=y, sr=sr, tuning=tuning)
@@ -72,16 +123,25 @@ def _kk_score(y: np.ndarray, sr: int, tuning: float = 0.0) -> tuple[str, float]:
     return melhor_tom, melhor_score
 
 
-def _detectar_tom(y: np.ndarray, sr: int, tuning: float = 0.0) -> str:
+def _detectar_tom_com_confianca(
+    y: np.ndarray, sr: int, tuning: float = 0.0, perfil: str = "media"
+) -> tuple[str, float]:
+    """(tom, confiança) pelo chroma CQT da faixa inteira e detectar_tom. Tom vazio se não há tom."""
+    chroma = librosa.feature.chroma_cqt(y=y, sr=sr, tuning=tuning)
+    tonica, modo, confianca = detectar_tom(chroma, perfil)
+    return _nome_tom(tonica, modo), confianca
+
+
+def _detectar_tom(y: np.ndarray, sr: int, tuning: float = 0.0, perfil: str = "media") -> str:
     """
-    Detecta o tom usando chroma CQT + perfis Krumhansl-Kessler.
+    Detecta o tom usando chroma CQT + perfis de tom (padrão: média KK e Temperley).
 
     Parâmetros:
         y: sinal harmônico (após HPSS) — sem percussão.
         tuning: desvio de afinação em semitons (de estimate_tuning).
+        perfil: "media" (padrão), "kk" ou "temperley".
     """
-    tom, _ = _kk_score(y, sr, tuning)
-    return tom
+    return _detectar_tom_com_confianca(y, sr, tuning, perfil)[0]
 
 
 def _tom_por_votacao(acordes: list[dict]) -> str | None:
@@ -374,16 +434,19 @@ def _detectar_acordes(y: np.ndarray, sr: int, tuning: float = 0.0) -> list[dict]
 # ---------------------------------------------------------------------------
 # Função pública
 # ---------------------------------------------------------------------------
-def analisar_audio(caminho: str | Path) -> dict:
+def analisar_audio(caminho: str | Path, metodo_tom: str = "media") -> dict:
     """
     Extrai metadados completos de um arquivo de áudio (MP3 ou WAV).
 
     Parâmetros:
         caminho: Caminho absoluto para o arquivo.
+        metodo_tom: "media" (padrão), "kk", "temperley" ou "votacao" (só para comparação).
 
     Retorna:
         {
             "tom": "Lám",                           # nome em português (RF09/RF10)
+            "confianca": 0.12,                      # None na votação
+            "tom_estimado": False,                  # True se confianca < LIMIAR_CONFIANCA_TOM (RF11)
             "bpm": 120.5,
             "duracao_segundos": 183.2,
             "acordes": [                            # RF09
@@ -425,17 +488,15 @@ def analisar_audio(caminho: str | Path) -> dict:
     bpm = float(np.atleast_1d(tempo)[0])
 
     # 4. Tom e acordes no sinal harmônico + tuning corrigido
-    tom_kk  = _detectar_tom(y_harm, sr, tuning)
     acordes = _detectar_acordes(y_harm, sr, tuning)
-
-    # 5. Hibridização: valida o tom KK com votação dos acordes detectados
-    tom_votos = _tom_por_votacao(acordes)
-    if tom_votos is not None:
-        # Prefere o resultado por votação (mais direto e robusto para música real)
-        tom = tom_votos
-        logger.debug("Tom por votação=%s  Tom KK=%s", tom_votos, tom_kk)
+    if metodo_tom == "votacao":
+        # Votação dos acordes: só para comparação, sem confiança
+        tom, confianca = _tom_por_votacao(acordes) or "", None
+    elif metodo_tom in ("media", *PERFIS_TOM):
+        tom, confianca = _detectar_tom_com_confianca(y_harm, sr, tuning, metodo_tom)
     else:
-        tom = tom_kk
+        raise ValueError(f"metodo_tom inválido: {metodo_tom!r}")
+    tom_estimado = confianca is not None and confianca < LIMIAR_CONFIANCA_TOM
 
     logger.info(
         "Análise concluída: tom=%s bpm=%.1f dur=%.1fs acordes=%d segmentos",
@@ -444,6 +505,8 @@ def analisar_audio(caminho: str | Path) -> dict:
 
     return {
         "tom": tom,
+        "confianca": confianca,
+        "tom_estimado": tom_estimado,
         "bpm": round(bpm, 2),
         "duracao_segundos": round(duracao, 2),
         "acordes": acordes,
