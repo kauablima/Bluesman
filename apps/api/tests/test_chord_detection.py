@@ -32,6 +32,8 @@ from service.audio_analysis import (
     _remover_intrusos,
     _absorver_segmentos_curtos,
     _pos_processar_segmentos,
+    _gerar_compassos,
+    gerar_compassos_fallback,
     analisar_audio,
 )
 
@@ -299,6 +301,81 @@ class TestPosProcessamentoAcordes:
 
 
 # ---------------------------------------------------------------------------
+# Testes de Estruturação em Compassos (RF13)
+# ---------------------------------------------------------------------------
+class TestGerarCompassos:
+    def test_gerar_compassos_com_batidas_reais(self):
+        # 12 batidas a cada 0.5s (3 compassos 4/4)
+        beat_times = np.array([0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0])
+        acordes = [
+            {"inicio": 0.0, "fim": 2.0, "acorde": "Dó", "confiabilidade": 0.8},
+            {"inicio": 2.0, "fim": 6.0, "acorde": "Sol", "confiabilidade": 0.9},
+        ]
+        compassos = _gerar_compassos(beat_times, bpm=120.0, duracao_segundos=6.0, acordes=acordes)
+        assert len(compassos) == 3
+        assert compassos[0]["numero"] == 1
+        assert compassos[0]["inicio"] == 0.0
+        assert compassos[0]["fim"] == 2.0
+        assert len(compassos[0]["acordes"]) == 1
+        assert compassos[0]["acordes"][0]["acorde"] == "Dó"
+
+        assert compassos[1]["numero"] == 2
+        assert compassos[1]["inicio"] == 2.0
+        assert compassos[1]["fim"] == 4.0
+
+        assert compassos[2]["numero"] == 3
+        assert compassos[2]["inicio"] == 4.0
+        assert compassos[2]["fim"] == 6.0
+
+    def test_acordes_recortados_dentro_do_compasso(self):
+        # Um acorde longo (0.0s a 4.0s) cobrindo dois compassos [0.0, 2.0] e [2.0, 4.0]
+        beat_times = np.array([0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0])
+        acordes = [
+            {"inicio": 0.0, "fim": 4.0, "acorde": "Lám", "confiabilidade": 0.85},
+        ]
+        compassos = _gerar_compassos(beat_times, bpm=120.0, duracao_segundos=4.0, acordes=acordes)
+        assert len(compassos) == 2
+        # No compasso 1, o acorde deve ser recortado em [0.0, 2.0]
+        assert compassos[0]["acordes"][0]["acorde"] == "Lám"
+        assert compassos[0]["acordes"][0]["inicio"] == 0.0
+        assert compassos[0]["acordes"][0]["fim"] == 2.0
+
+        # No compasso 2, o acorde deve ser recortado em [2.0, 4.0]
+        assert compassos[1]["acordes"][0]["acorde"] == "Lám"
+        assert compassos[1]["acordes"][0]["inicio"] == 2.0
+        assert compassos[1]["acordes"][0]["fim"] == 4.0
+
+    def test_fallback_bpm_quando_poucas_batidas(self):
+        # Sem batidas detectadas (array vazio), duração 4.0s e 120 BPM => 2 compassos de 2.0s
+        compassos = _gerar_compassos(
+            beat_times=np.array([]),
+            bpm=120.0,
+            duracao_segundos=4.0,
+            acordes=[{"inicio": 0.0, "fim": 4.0, "acorde": "Dó", "confiabilidade": 0.9}],
+        )
+        assert len(compassos) == 2
+        assert compassos[0]["numero"] == 1
+        assert compassos[0]["inicio"] == 0.0
+        assert compassos[0]["fim"] == 2.0
+        assert compassos[1]["numero"] == 2
+        assert compassos[1]["inicio"] == 2.0
+        assert compassos[1]["fim"] == 4.0
+
+    def test_gerar_compassos_fallback_helper(self):
+        acordes = [{"inicio": 0.0, "fim": 4.0, "acorde": "Fá", "confiabilidade": 0.8}]
+        res = gerar_compassos_fallback(acordes, bpm=120.0, duracao=4.0)
+        assert len(res) == 2
+        assert res[0]["numero"] == 1
+        assert res[1]["numero"] == 2
+
+    def test_compassos_contiguos_sem_sobreposicao(self):
+        beat_times = np.array([0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0])
+        compassos = _gerar_compassos(beat_times, bpm=120.0, duracao_segundos=6.5, acordes=[])
+        for i in range(len(compassos) - 1):
+            assert compassos[i]["fim"] == compassos[i + 1]["inicio"]
+
+
+# ---------------------------------------------------------------------------
 # Testes de analisar_audio (pipeline completo)
 # ---------------------------------------------------------------------------
 class TestAnalisarAudio:
@@ -317,6 +394,8 @@ class TestAnalisarAudio:
         assert "bpm" in resultado
         assert "duracao_segundos" in resultado
         assert "acordes" in resultado
+        assert "compassos" in resultado
+        assert isinstance(resultado["compassos"], list)
 
     def test_acordes_nao_e_none(self, tmp_path):
         """acordes deve ser uma lista, nunca None."""
@@ -362,6 +441,24 @@ class TestAnalisarAudio:
             assert isinstance(deserializado, list)
         except (TypeError, ValueError) as exc:
             pytest.fail(f"acordes não é serializável em JSON: {exc}")
+
+    def test_compassos_serializaveis_em_json(self, tmp_path):
+        """Resultado de compassos deve ser serializável como JSON (para o DB e endpoint)."""
+        wav = tmp_path / "teste.wav"
+        _salvar_wav(wav, _sinal_seno(261.63))
+        resultado = analisar_audio(wav)
+        try:
+            serializado = json.dumps(resultado["compassos"])
+            deserializado = json.loads(serializado)
+            assert isinstance(deserializado, list)
+            if deserializado:
+                primeiro = deserializado[0]
+                assert "numero" in primeiro
+                assert "inicio" in primeiro
+                assert "fim" in primeiro
+                assert "acordes" in primeiro
+        except (TypeError, ValueError) as exc:
+            pytest.fail(f"compassos não é serializável em JSON: {exc}")
 
     def test_arquivo_wav_com_ruido(self, tmp_path):
         """Sinal com ruído branco não deve lançar exceção."""
