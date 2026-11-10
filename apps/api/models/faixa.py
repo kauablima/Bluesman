@@ -46,8 +46,21 @@ def _processar_metadados(id_faixa: int, caminho: str, db_factory) -> None:
         faixa.tom              = resultado["tom"]
         faixa.bpm              = resultado["bpm"]
         faixa.duracao_segundos = resultado["duracao_segundos"]
-        faixa.acordes          = resultado["acordes"]
+        faixa.acordes          = json.dumps(resultado["acordes"] or [])
         faixa.status           = "processado"
+
+        # Popula ou atualiza a tabela analises em background (RF10, RF09 e RF13)
+        analise = faixa.analise
+        if analise is None:
+            analise = Analise(id_faixa=faixa.id_faixa)
+            db.add(analise)
+
+        analise.tom = resultado["tom"]
+        analise.bpm = resultado["bpm"]
+        analise.duracao_segundos = resultado["duracao_segundos"]
+        analise.acordes = json.dumps(resultado.get("acordes") or [])
+        analise.compassos = json.dumps(resultado.get("compassos") or [])
+
         db.commit()
 
     except Exception as exc:
@@ -246,7 +259,8 @@ def obter_analise(
             tom=resultado["tom"],
             bpm=resultado["bpm"],
             duracao_segundos=resultado["duracao_segundos"],
-            acordes=json.dumps(resultado["acordes"] or []),
+            acordes=json.dumps(resultado.get("acordes") or []),
+            compassos=json.dumps(resultado.get("compassos") or []),
         )
         faixa.status = "processado"
         db.add(analise)
@@ -255,6 +269,24 @@ def obter_analise(
 
     acordes_lista = json.loads(analise.acordes) if analise.acordes else []
 
+    # Se a análise não tiver compassos persistidos (legado), gera sob demanda (RF13)
+    compassos_lista = []
+    if getattr(analise, "compassos", None):
+        try:
+            compassos_lista = json.loads(analise.compassos) if analise.compassos else []
+        except Exception:
+            compassos_lista = []
+
+    if not compassos_lista and acordes_lista and analise.duracao_segundos:
+        from service.audio_analysis import gerar_compassos_fallback
+        compassos_lista = gerar_compassos_fallback(
+            acordes=acordes_lista,
+            bpm=analise.bpm or 120.0,
+            duracao=analise.duracao_segundos,
+        )
+        analise.compassos = json.dumps(compassos_lista)
+        db.commit()
+
     return AnaliseResponse(
         id_faixa=faixa.id_faixa,
         instrumento=faixa.instrumento,
@@ -262,5 +294,6 @@ def obter_analise(
         bpm=analise.bpm,
         duracao_segundos=analise.duracao_segundos,
         acordes=acordes_lista,
+        compassos=compassos_lista,
         status=faixa.status,
     )
