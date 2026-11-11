@@ -134,3 +134,47 @@
   color: var(--color-cinza-claro);
   font-size: 14px;
 }
+
+/*Acordes representados por diagramas a parte dessa parte*/
+
+.acordes-lista-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5rem;
+  padding: 2rem 0;
+}
+
+.acorde-diagrama {
+  color: #ffffff;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.acorde-svg {
+  width: 190px;
+  height: auto;
+  display: block;
+}
+
+/* Quando está tocando e o acorde é um dos próximos (2ª tela do protótipo) */
+.acorde-diagrama--inativo {
+  opacity: 0.45;
+  transform: scale(0.75);
+}
+
+/* Fallback para acordes fora da tabela */
+.acorde-diagrama--fallback {
+  width: 190px;
+  height: 260px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 12px;
+}
+
+.acorde-fallback-nome {
+  font-size: 1.75rem;
+  font-weight: 600;
+}
