@@ -120,21 +120,28 @@ function ResultadoPage(): React.JSX.Element {
               const { cifra, nome } = formatarAcorde(item.acorde)
 
               return (
+                
                 <article className="resultado-acorde-card" key={index}>
-                  <span className="resultado-acorde-cifra">
-                    {cifra}
-                  </span>
+          <span className="resultado-acorde-cifra">
+            {cifra}
+          </span>
 
-                  <span className="resultado-acorde-nome">
-                    {nome}
-                  </span>
+          <AcordeDiagrama
+            nomeAcorde={cifra}
+            inativo={false}
+          />
 
-                  <span className="resultado-acorde-tempo">
-                    {formatarTempoAcorde(item.inicio)}
-                    {' — '}
-                    {formatarTempoAcorde(item.fim)}
-                  </span>
-                </article>
+          <span className="resultado-acorde-nome">
+            {nome}
+          </span>
+
+          <span className="resultado-acorde-tempo">
+            {formatarTempoAcorde(item.inicio)}
+            {' — '}
+            {formatarTempoAcorde(item.fim)}
+          </span>
+        </article>
+                
               )
             })}
           </div>
