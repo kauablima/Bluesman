@@ -76,17 +76,20 @@ export const BANCO_ACORDES: Record<string, FormatoAcorde> = {
   Em7: { frets: [0, 2, 2, 0, 3, -1], fingers: [0, 1, 2, 0, 3, 0] }
 }
 
-export function normalizarNomeAcorde(nome: string): string {
-  return nome
+export function normalizarNomeAcorde(acorde: string): string {
+  if (!acorde) return '';
+
+  return acorde
     .trim()
-    .replace(':maj7', 'M7')
-    .replace(':min7', 'm7')
-    .replace(':maj', '')
-    .replace(':min', 'm')
-    .replace(':', '')
+    .replace('maj7', 'M7')
+    .replace('min7', 'm7')
+    .replace('maj', '')
+    .replace('min', 'm')
+    .replace(':', '');
 }
 
 export function obterDadosAcorde(nomeAcorde: string): FormatoAcorde | null {
   const chave = normalizarNomeAcorde(nomeAcorde)
   return BANCO_ACORDES[chave] ?? null
 }
+
