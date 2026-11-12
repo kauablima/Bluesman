@@ -128,8 +128,8 @@ function ResultadoPage(): React.JSX.Element {
           </span>
 
           <AcordeDiagrama
-            nomeAcorde={cifra}
-            inativo={false}
+            chordName={cifra}
+            isDimmed={false}
           />
 
           <span className="resultado-acorde-nome">
