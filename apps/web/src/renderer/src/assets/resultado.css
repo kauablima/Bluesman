@@ -136,7 +136,6 @@
 }
 
 /*Acordes representados por diagramas a parte dessa parte*/
-
 .acordes-lista-container {
   display: flex;
   align-items: center;
@@ -145,7 +144,7 @@
   padding: 2rem 0;
 }
 
-.acorde-diagrama {
+.chord-diagram {
   color: #ffffff;
   transition: transform 0.25s ease, opacity 0.25s ease;
   display: flex;
@@ -154,27 +153,27 @@
   justify-content: center;
 }
 
-.acorde-svg {
+.chord-svg {
   width: 190px;
   height: auto;
   display: block;
 }
 
 /* Quando está tocando e o acorde é um dos próximos (2ª tela do protótipo) */
-.acorde-diagrama--inativo {
+.chord-diagram--dimmed {
   opacity: 0.45;
   transform: scale(0.75);
 }
 
 /* Fallback para acordes fora da tabela */
-.acorde-diagrama--fallback {
+.chord-diagram--fallback {
   width: 190px;
   height: 260px;
   border: 1px dashed rgba(255, 255, 255, 0.25);
   border-radius: 12px;
 }
 
-.acorde-fallback-nome {
+.chord-fallback-name {
   font-size: 1.75rem;
   font-weight: 600;
 }
