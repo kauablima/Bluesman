@@ -12,6 +12,7 @@ import {
 } from '../utils/audioMetadata'
 import '../assets/upload.css'
 import '../assets/resultado.css'
+import { AcordeDiagrama } from '../components/acordeDiagrama'
 
 function ResultadoPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
