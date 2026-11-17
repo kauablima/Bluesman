@@ -117,36 +117,51 @@ function ResultadoPage(): React.JSX.Element {
           <p>Nenhum acorde identificado nesta música.</p>
         ) : (
           <div className="resultado-acordes-grid">
-            {analise.acordes.map((item, index) => {
+            {Array.from(
+              new Map(
+                analise.acordes.map((item) => {
+                  const { cifra } = formatarAcorde(item.acorde)
+                  return [cifra, item]
+                })
+              ).values()
+            ).map((item) => {
               const { cifra, nome } = formatarAcorde(item.acorde)
 
               return (
-                
-                <article className="resultado-acorde-card" key={index}>
-          <span className="resultado-acorde-cifra">
-            {cifra}
-          </span>
+                <article className="resultado-acorde-card" key={cifra}>
+                  <span className="resultado-acorde-cifra">{cifra}</span>
 
-          <AcordeDiagrama
-            chordName={cifra}
-            isDimmed={false}
-          />
+                  <AcordeDiagrama
+                    chordName={cifra}
+                    isDimmed={false}
+                  />
 
-          <span className="resultado-acorde-nome">
-            {nome}
-          </span>
-
-          <span className="resultado-acorde-tempo">
-            {formatarTempoAcorde(item.inicio)}
-            {' — '}
-            {formatarTempoAcorde(item.fim)}
-          </span>
-        </article>
-                
+                  <span className="resultado-acorde-nome">{nome}</span>
+                </article>
               )
             })}
           </div>
         )}
+      </section>
+      <section className="resultado-sequencia">
+        <h2 className="font-display">Sequência de acordes</h2>
+
+        <div className="resultado-sequencia-lista">
+          {analise.acordes.map((item, index) => {
+            const { cifra } = formatarAcorde(item.acorde)
+
+            return (
+              <article className="resultado-sequencia-item" key={index}>
+                <strong>{cifra}</strong>
+                <span>
+                  {formatarTempoAcorde(item.inicio)}
+                  {' — '}
+                  {formatarTempoAcorde(item.fim)}
+                </span>
+              </article>
+            )
+          })}
+        </div>
       </section>
     </div>
   )
