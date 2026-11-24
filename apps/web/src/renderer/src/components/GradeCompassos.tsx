@@ -1,7 +1,9 @@
-import React from 'react'
-import { Lightbulb, Music2 } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { Music2 } from 'lucide-react'
+import { AcordeDiagrama } from './acordeDiagrama'
 import {
   AcordeCompasso,
+  AcordeUnicoItem,
   CompassoItem,
   OrigemCompassos,
   formatarTempoCompasso,
@@ -11,56 +13,133 @@ import {
 } from '../utils/cifraCompasso'
 import '../assets/cifraCompasso.css'
 
+export interface BarraAcordesUnicosProps {
+  acordes: AcordeUnicoItem[]
+}
+
+/**
+ * Barra superior fixa estilo Cifra Club exibindo apenas uma instância
+ * compacta de cada acorde único, na ordem em que aparece na música.
+ */
+export const BarraAcordesUnicos: React.FC<BarraAcordesUnicosProps> = ({ acordes }) => {
+  if (acordes.length === 0) return null
+
+  return (
+    <section className="barra-acordes-section" aria-label="Diagramas dos acordes da música">
+      <div className="barra-acordes-topo">
+        <h2 className="font-display barra-acordes-titulo">Acordes da música</h2>
+        <span className="grade-compassos-contador">
+          {acordes.length} {acordes.length === 1 ? 'acorde único' : 'acordes únicos'}
+        </span>
+      </div>
+
+      <div className="barra-acordes-lista" role="list">
+        {acordes.map((item) => (
+          <article
+            key={item.cifra}
+            className="barra-acorde-card"
+            role="listitem"
+            title={`${item.cifra} — ${item.nomeExtenso}`}
+          >
+            <div className="barra-acorde-diagrama">
+              <AcordeDiagrama chordName={item.cifra} isDimmed={false} />
+            </div>
+            <span className="barra-acorde-legenda">{item.nomeExtenso}</span>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export interface AcordeCompassoItemProps {
   acorde: AcordeCompasso
   isPrincipal?: boolean
   isAtivo?: boolean
   isInativo?: boolean
+  exibirDiagramaInline?: boolean
+  exibirLegenda?: boolean
+  isPopoverFixado?: boolean
+  onAlternarPopover?: () => void
   onClick?: () => void
 }
 
 /**
  * Componente individual de acorde dentro de um compasso.
- * Preparado com propriedades de estado ativo/inativo para sincronização de áudio (Card #45).
+ * - Modo padrão: mostra cifra + legenda (se ativa) e exibe diagrama em popover no hover/clique.
+ * - Modo "Exibir dicas": exibe diagrama compacto diretamente acima da cifra.
+ * - Preparado com estados ativo/inativo para sincronização de áudio (Card #45).
  */
 export const AcordeCompassoItem: React.FC<AcordeCompassoItemProps> = ({
   acorde,
   isPrincipal = true,
   isAtivo = false,
   isInativo = false,
+  exibirDiagramaInline = false,
+  exibirLegenda = true,
+  isPopoverFixado = false,
+  onAlternarPopover,
   onClick
 }) => {
+  const [emHover, setEmHover] = useState(false)
   const { cifra, nomeExtenso } = traduzirCifraParaPortugues(acorde.cifra)
+
+  const mostrarPopover = !exibirDiagramaInline && (emHover || isPopoverFixado)
 
   const classes = [
     'compasso-acorde',
     isPrincipal ? 'compasso-acorde--principal' : 'compasso-acorde--secundario',
     isAtivo ? 'compasso-acorde--ativo' : '',
     isInativo ? 'compasso-acorde--inativo' : '',
-    onClick ? 'compasso-acorde--interativo' : ''
+    mostrarPopover ? 'compasso-acorde--popover-aberto' : '',
+    'compasso-acorde--interativo'
   ]
     .filter(Boolean)
     .join(' ')
 
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        className={classes}
-        onClick={onClick}
-        aria-pressed={isAtivo}
-        title={`${cifra} — ${nomeExtenso}`}
-      >
-        <span className="compasso-acorde-cifra font-display">{cifra}</span>
-        <span className="compasso-acorde-nome">{nomeExtenso}</span>
-      </button>
-    )
+  const handleClick = (event: React.MouseEvent<HTMLButtonElement>): void => {
+    event.stopPropagation()
+    if (!exibirDiagramaInline && onAlternarPopover) {
+      onAlternarPopover()
+    }
+    if (onClick) {
+      onClick()
+    }
   }
 
   return (
-    <div className={classes} data-ativo={isAtivo ? 'true' : 'false'}>
-      <span className="compasso-acorde-cifra font-display">{cifra}</span>
-      <span className="compasso-acorde-nome">{nomeExtenso}</span>
+    <div
+      className="compasso-acorde-wrapper"
+      onMouseEnter={() => setEmHover(true)}
+      onMouseLeave={() => setEmHover(false)}
+    >
+      {mostrarPopover && (
+        <div
+          className="compasso-diagrama-popover"
+          role="tooltip"
+          aria-label={`Diagrama do acorde ${cifra}`}
+        >
+          <AcordeDiagrama chordName={cifra} isDimmed={false} />
+          <span className="compasso-popover-legenda">{nomeExtenso}</span>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={classes}
+        onClick={handleClick}
+        aria-pressed={isAtivo || isPopoverFixado}
+        data-ativo={isAtivo ? 'true' : 'false'}
+        title={`${cifra} — ${nomeExtenso}`}
+      >
+        {exibirDiagramaInline && (
+          <div className="compasso-diagrama-inline" aria-hidden="true">
+            <AcordeDiagrama chordName={cifra} isDimmed={false} />
+          </div>
+        )}
+        <span className="compasso-acorde-cifra font-display">{cifra}</span>
+        {exibirLegenda && <span className="compasso-acorde-nome">{nomeExtenso}</span>}
+      </button>
     </div>
   )
 }
@@ -70,6 +149,10 @@ export interface CompassoCardProps {
   isAtivo?: boolean
   acordeAtivoIndex?: number | null
   tempoAtualSegundos?: number | null
+  exibirDiagramasInline?: boolean
+  exibirLegenda?: boolean
+  acordePopoverAbertoId?: string | null
+  onAlternarPopoverAcorde?: (acordeId: string) => void
   onCompassoClick?: (compasso: CompassoItem) => void
   onAcordeClick?: (acorde: AcordeCompasso, compasso: CompassoItem) => void
 }
@@ -83,6 +166,10 @@ export const CompassoCard: React.FC<CompassoCardProps> = ({
   isAtivo = false,
   acordeAtivoIndex = null,
   tempoAtualSegundos = null,
+  exibirDiagramasInline = false,
+  exibirLegenda = true,
+  acordePopoverAbertoId = null,
+  onAlternarPopoverAcorde,
   onCompassoClick,
   onAcordeClick
 }) => {
@@ -94,6 +181,7 @@ export const CompassoCard: React.FC<CompassoCardProps> = ({
     'compasso-cell',
     compassoAtivo ? 'compasso-cell--ativo' : '',
     possuiMultiplosAcordes ? 'compasso-cell--multiplo' : '',
+    exibirDiagramasInline ? 'compasso-cell--com-diagrama' : '',
     onCompassoClick ? 'compasso-cell--clicavel' : ''
   ]
     .filter(Boolean)
@@ -120,21 +208,28 @@ export const CompassoCard: React.FC<CompassoCardProps> = ({
         {compasso.acordes.length === 0 ? (
           <div className="compasso-vazio">
             <span className="compasso-acorde-cifra font-display">—</span>
-            <span className="compasso-acorde-nome">Pausa / sem acorde</span>
+            {exibirLegenda && <span className="compasso-acorde-nome">Pausa</span>}
           </div>
         ) : (
           compasso.acordes.map((acorde, idx) => {
+            const acordeId = `${compasso.numero}-${idx}-${acorde.cifra}`
             const acordeAtivo =
               acordeAtivoIndex === idx || isAcordeAtivoNoTempo(acorde, tempoAtualSegundos)
             const acordeInativo = compassoAtivo && possuiMultiplosAcordes && !acordeAtivo
 
             return (
               <AcordeCompassoItem
-                key={`${compasso.numero}-${idx}-${acorde.cifra}`}
+                key={acordeId}
                 acorde={acorde}
                 isPrincipal={!possuiMultiplosAcordes || idx === 0}
                 isAtivo={acordeAtivo}
                 isInativo={acordeInativo}
+                exibirDiagramaInline={exibirDiagramasInline}
+                exibirLegenda={exibirLegenda}
+                isPopoverFixado={acordePopoverAbertoId === acordeId}
+                onAlternarPopover={
+                  onAlternarPopoverAcorde ? () => onAlternarPopoverAcorde(acordeId) : undefined
+                }
                 onClick={
                   onAcordeClick
                     ? () => {
@@ -154,7 +249,8 @@ export const CompassoCard: React.FC<CompassoCardProps> = ({
 export interface GradeCompassosProps {
   compassos: CompassoItem[]
   origemDados?: OrigemCompassos
-  exibirDicas?: boolean
+  exibirDiagramasInline?: boolean
+  exibirLegenda?: boolean
   compassoAtivoNumero?: number | null
   tempoAtualSegundos?: number | null
   onCompassoClick?: (compasso: CompassoItem) => void
@@ -168,14 +264,51 @@ export interface GradeCompassosProps {
 export const GradeCompassos: React.FC<GradeCompassosProps> = ({
   compassos,
   origemDados = 'api',
-  exibirDicas = true,
+  exibirDiagramasInline = false,
+  exibirLegenda = true,
   compassoAtivoNumero = null,
   tempoAtualSegundos = null,
   onCompassoClick,
   onAcordeClick
 }) => {
+  const [acordePopoverAbertoId, setAcordePopoverAbertoId] = useState<string | null>(null)
+  const containerRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!acordePopoverAbertoId) return
+
+    const fecharAoClicarFora = (event: MouseEvent): void => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setAcordePopoverAbertoId(null)
+      }
+    }
+
+    const fecharComEsc = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setAcordePopoverAbertoId(null)
+      }
+    }
+
+    document.addEventListener('mousedown', fecharAoClicarFora)
+    document.addEventListener('keydown', fecharComEsc)
+    return () => {
+      document.removeEventListener('mousedown', fecharAoClicarFora)
+      document.removeEventListener('keydown', fecharComEsc)
+    }
+  }, [acordePopoverAbertoId])
+
+  const popoverAtivoId = exibirDiagramasInline ? null : acordePopoverAbertoId
+
+  const handleAlternarPopover = (acordeId: string): void => {
+    setAcordePopoverAbertoId((atual) => (atual === acordeId ? null : acordeId))
+  }
+
   return (
-    <section className="grade-compassos-section" aria-label="Cifra por compasso">
+    <section
+      ref={containerRef}
+      className="grade-compassos-section"
+      aria-label="Cifra por compasso"
+    >
       <div className="grade-compassos-topo">
         <div className="grade-compassos-titulo-grupo">
           <h2 className="font-display grade-compassos-titulo">
@@ -196,17 +329,6 @@ export const GradeCompassos: React.FC<GradeCompassosProps> = ({
         </div>
       </div>
 
-      {exibirDicas && (
-        <aside className="grade-compassos-dica" role="note" aria-label="Dica de leitura da cifra">
-          <Lightbulb size={18} className="grade-compassos-dica-icone" aria-hidden="true" />
-          <p>
-            <strong>Dica de leitura:</strong> cada bloco separado pelas barras verticais representa
-            um compasso da música. Leia da esquerda para a direita — a cifra em destaque indica o
-            acorde principal e, logo abaixo, o nome por extenso em português.
-          </p>
-        </aside>
-      )}
-
       {compassos.length === 0 ? (
         <p className="grade-compassos-vazia">Nenhum compasso disponível para esta faixa.</p>
       ) : (
@@ -221,6 +343,10 @@ export const GradeCompassos: React.FC<GradeCompassosProps> = ({
                   compasso={compasso}
                   isAtivo={isAtivo}
                   tempoAtualSegundos={tempoAtualSegundos}
+                  exibirDiagramasInline={exibirDiagramasInline}
+                  exibirLegenda={exibirLegenda}
+                  acordePopoverAbertoId={popoverAtivoId}
+                  onAlternarPopoverAcorde={handleAlternarPopover}
                   onCompassoClick={onCompassoClick}
                   onAcordeClick={onAcordeClick}
                 />
