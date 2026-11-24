@@ -87,9 +87,9 @@ const NOTAS_PORTUGUES_PARA_CIFRA: Record<string, string> = {
 }
 
 const QUALIDADES_ACORDE: Record<string, string> = {
-  '': 'maior',
-  maj: 'maior',
-  M: 'maior',
+  '': '',
+  maj: '',
+  M: '',
   m: 'menor',
   min: 'menor',
   '7': 'com sétima',
@@ -100,7 +100,7 @@ const QUALIDADES_ACORDE: Record<string, string> = {
   '7M': 'com sétima maior',
   mM7: 'menor com sétima maior',
   'm(maj7)': 'menor com sétima maior',
-  '6': 'maior com sexta',
+  '6': 'com sexta',
   m6: 'menor com sexta',
   '9': 'com nona',
   m9: 'menor com nona',
@@ -125,15 +125,16 @@ const QUALIDADES_ACORDE: Record<string, string> = {
 
 /**
  * Dicionário direto para as cifras mais recorrentes no repertório do Bluesman.
+ * Acordes maiores simples exibem apenas o nome da nota (ex.: D -> Ré).
  */
 export const DICIONARIO_CIFRAS_PT: Record<string, string> = {
-  C: 'Dó maior',
-  D: 'Ré maior',
-  E: 'Mi maior',
-  F: 'Fá maior',
-  G: 'Sol maior',
-  A: 'Lá maior',
-  B: 'Si maior',
+  C: 'Dó',
+  D: 'Ré',
+  E: 'Mi',
+  F: 'Fá',
+  G: 'Sol',
+  A: 'Lá',
+  B: 'Si',
   Cm: 'Dó menor',
   Dm: 'Ré menor',
   Em: 'Mi menor',
@@ -234,9 +235,11 @@ export function traduzirCifraParaPortugues(valor: string): CifraTraduzida {
 
   const nomeNota = traduzirNotaComAcidente(raizCifra, acidente)
   const qualidade =
-    QUALIDADES_ACORDE[sufixoBruto] ?? QUALIDADES_ACORDE[sufixoBruto.toLowerCase()]
+    sufixoBruto in QUALIDADES_ACORDE
+      ? QUALIDADES_ACORDE[sufixoBruto]
+      : QUALIDADES_ACORDE[sufixoBruto.toLowerCase()]
 
-  if (!qualidade) {
+  if (qualidade === undefined) {
     return {
       cifra: cifraFormatada,
       nomeExtenso: `${nomeNota} (${sufixoBruto})`,
@@ -244,7 +247,7 @@ export function traduzirCifraParaPortugues(valor: string): CifraTraduzida {
     }
   }
 
-  let nomeExtenso = `${nomeNota} ${qualidade}`
+  let nomeExtenso = qualidade ? `${nomeNota} ${qualidade}` : nomeNota
 
   if (parteBaixo) {
     const matchBaixo = parteBaixo.match(
@@ -433,4 +436,29 @@ export function isAcordeAtivoNoTempo(
 ): boolean {
   if (tempoAtualSegundos == null || !Number.isFinite(tempoAtualSegundos)) return false
   return tempoAtualSegundos >= acorde.inicio && tempoAtualSegundos < acorde.fim
+}
+
+export interface AcordeUnicoItem {
+  cifra: string
+  nomeExtenso: string
+}
+
+/**
+ * Extrai a lista de acordes únicos na ordem exata de primeira aparição nos compassos,
+ * eliminando repetições para exibição na barra superior fixa (estilo Cifra Club).
+ */
+export function extrairAcordesUnicos(compassos: CompassoItem[]): AcordeUnicoItem[] {
+  const vistos = new Set<string>()
+  const unicos: AcordeUnicoItem[] = []
+
+  for (const compasso of compassos) {
+    for (const acorde of compasso.acordes) {
+      const { cifra, nomeExtenso } = traduzirCifraParaPortugues(acorde.cifra)
+      if (!cifra || cifra === '—' || vistos.has(cifra)) continue
+      vistos.add(cifra)
+      unicos.push({ cifra, nomeExtenso })
+    }
+  }
+
+  return unicos
 }
