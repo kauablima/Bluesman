@@ -1,27 +1,35 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { EyeOff, Lightbulb, Type } from 'lucide-react'
 import { api } from '../service/api'
 import {
-  AnaliseMetadata,
   FaixaMetadata,
   formatarTomResultado,
   formatarBpm,
-  formatarDuracao,
-  formatarAcorde,
-  formatarTempoAcorde
+  formatarDuracao
 } from '../utils/audioMetadata'
+import {
+  AnaliseComCompassos,
+  extrairAcordesUnicos,
+  obterCompassosAnalise
+} from '../utils/cifraCompasso'
 import '../assets/upload.css'
 import '../assets/resultado.css'
-import { AcordeDiagrama } from '../components/acordeDiagrama'
+import { BarraAcordesUnicos, GradeCompassos } from '../components/GradeCompassos'
 import { BotaoVoltar } from '../components/BotaoVoltar'
+import { PlayerAudioResultado } from '../components/PlayerAudioResultado'
+import { useAudioSync } from '../hooks/useAudioSync'
 
 function ResultadoPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
 
   const [faixa, setFaixa] = useState<FaixaMetadata | null>(null)
-  const [analise, setAnalise] = useState<AnaliseMetadata | null>(null)
+  const [analise, setAnalise] = useState<AnaliseComCompassos | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
+  const [exibirDiagramasNaGrade, setExibirDiagramasNaGrade] = useState(false)
+  const [exibirLegenda, setExibirLegenda] = useState(true)
+  const [rolagemAutomatica, setRolagemAutomatica] = useState(true)
 
   useEffect(() => {
     async function carregarResultado(): Promise<void> {
@@ -34,7 +42,7 @@ function ResultadoPage(): React.JSX.Element {
       try {
         const [respostaFaixa, respostaAnalise] = await Promise.all([
           api.get<FaixaMetadata>(`/faixas/${id}`),
-          api.get<AnaliseMetadata>(`/faixas/${id}/analise`)
+          api.get<AnaliseComCompassos>(`/faixas/${id}/analise`)
         ])
 
         setFaixa(respostaFaixa.data)
@@ -61,6 +69,22 @@ function ResultadoPage(): React.JSX.Element {
     carregarResultado()
   }, [id])
 
+  const { compassos, origem: origemCompassos } = useMemo(
+    () =>
+      analise
+        ? obterCompassosAnalise(analise)
+        : { compassos: [], origem: 'mock' as const },
+    [analise]
+  )
+
+  const acordesUnicos = useMemo(() => extrairAcordesUnicos(compassos), [compassos])
+
+  const audioSync = useAudioSync({
+    idFaixa: id,
+    compassos,
+    duracaoFallback: analise?.duracao_segundos ?? null
+  })
+
   if (carregando) {
     return (
       <div className="resultado-carregando" role="status">
@@ -79,7 +103,7 @@ function ResultadoPage(): React.JSX.Element {
   }
 
   return (
-    <div className="resultado-page">
+    <div className="resultado-page resultado-page--com-player">
       <header className="newscore-header">
         <BotaoVoltar />
         <h1 className="newscore-title font-display">
@@ -112,44 +136,78 @@ function ResultadoPage(): React.JSX.Element {
           </strong>
         </div>
       </section>
-      <section className="resultado-acordes">
-        <h2 className="font-display">Acordes identificados</h2>
 
-        {analise.acordes.length === 0 ? (
-          <p>Nenhum acorde identificado nesta música.</p>
-        ) : (
-          <div className="resultado-acordes-grid">
-            {analise.acordes.map((item, index) => {
-              const { cifra, nome } = formatarAcorde(item.acorde)
+      <BarraAcordesUnicos
+        acordes={acordesUnicos}
+        acordeAtivoCifra={audioSync.acordeAtivoCifra}
+      />
 
-              return (
-                
-                <article className="resultado-acorde-card" key={index}>
-          <span className="resultado-acorde-cifra">
-            {cifra}
-          </span>
+      <div className="resultado-controles-bar" role="toolbar" aria-label="Controles de visualização">
+        <span className="resultado-controles-titulo">Visualização</span>
+        <div className="resultado-controles-acoes">
+          <button
+            type="button"
+            className={`resultado-toggle-btn ${exibirDiagramasNaGrade ? 'resultado-toggle-btn--ativo' : ''}`}
+            onClick={() => setExibirDiagramasNaGrade((prev) => !prev)}
+            aria-pressed={exibirDiagramasNaGrade}
+          >
+            {exibirDiagramasNaGrade ? (
+              <EyeOff size={15} aria-hidden="true" />
+            ) : (
+              <Lightbulb size={15} aria-hidden="true" />
+            )}
+            {exibirDiagramasNaGrade ? 'Ocultar diagramas' : 'Exibir dicas'}
+          </button>
 
-          <AcordeDiagrama
-            chordName={cifra}
-            isDimmed={false}
-          />
+          <button
+            type="button"
+            className={`resultado-toggle-btn ${exibirLegenda ? 'resultado-toggle-btn--ativo' : ''}`}
+            onClick={() => setExibirLegenda((prev) => !prev)}
+            aria-pressed={exibirLegenda}
+          >
+            {exibirLegenda ? (
+              <EyeOff size={15} aria-hidden="true" />
+            ) : (
+              <Type size={15} aria-hidden="true" />
+            )}
+            {exibirLegenda ? 'Ocultar legenda' : 'Exibir legenda'}
+          </button>
+        </div>
+      </div>
 
-          <span className="resultado-acorde-nome">
-            {nome}
-          </span>
+      <GradeCompassos
+        compassos={compassos}
+        origemDados={origemCompassos}
+        exibirDiagramasInline={exibirDiagramasNaGrade}
+        exibirLegenda={exibirLegenda}
+        compassoAtivoNumero={audioSync.compassoAtivoNumero}
+        tempoAtualSegundos={audioSync.tempoAtivo}
+        rolagemAutomatica={rolagemAutomatica}
+        isReproduzindo={audioSync.isTocando}
+        onCompassoClick={
+          !audioSync.isIndisponivel
+            ? (compasso) => audioSync.irParaTempo(compasso.inicio)
+            : undefined
+        }
+      />
 
-          <span className="resultado-acorde-tempo">
-            {formatarTempoAcorde(item.inicio)}
-            {' — '}
-            {formatarTempoAcorde(item.fim)}
-          </span>
-        </article>
-                
-              )
-            })}
-          </div>
-        )}
-      </section>
+      <PlayerAudioResultado
+        status={audioSync.status}
+        isTocando={audioSync.isTocando}
+        isIndisponivel={audioSync.isIndisponivel}
+        mensagemIndisponivel={audioSync.mensagemIndisponivel}
+        tempoAtual={audioSync.tempoAtual}
+        duracao={audioSync.duracao}
+        compassoAtivoNumero={audioSync.compassoAtivoNumero}
+        acordeAtivoCifra={audioSync.acordeAtivoCifra}
+        acordeAtivoNome={audioSync.acordeAtivoNome}
+        rolagemAutomatica={rolagemAutomatica}
+        onAlternarRolagemAutomatica={() => setRolagemAutomatica((prev) => !prev)}
+        onAlternarReproducao={() => {
+          void audioSync.alternarReproducao()
+        }}
+        onBuscarTempo={audioSync.irParaTempo}
+      />
     </div>
   )
 }

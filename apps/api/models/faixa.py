@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import List
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from database.models import Usuario, Faixa, Analise
@@ -32,7 +33,8 @@ def _processar_metadados(id_faixa: int, caminho: str, db_factory) -> None:
     Executa a análise librosa fora do ciclo de request/response.
     Atualiza status → 'processando' → 'processado' (ou 'erro').
     """
-    db: Session = next(db_factory())
+    factory_res = db_factory()
+    db: Session = next(factory_res) if hasattr(factory_res, "__next__") else factory_res
     try:
         faixa = db.query(Faixa).filter(Faixa.id_faixa == id_faixa).first()
         if not faixa:
@@ -46,8 +48,22 @@ def _processar_metadados(id_faixa: int, caminho: str, db_factory) -> None:
         faixa.tom              = resultado["tom"]
         faixa.bpm              = resultado["bpm"]
         faixa.duracao_segundos = resultado["duracao_segundos"]
-        faixa.acordes          = resultado["acordes"]
+        faixa.acordes          = json.dumps(resultado["acordes"] or [])
         faixa.status           = "processado"
+
+        # Garante que o registro Analise também seja persistido na tabela analises (RF12)
+        analise = db.query(Analise).filter(Analise.id_faixa == id_faixa).first()
+        if analise is None:
+            analise = Analise(id_faixa=id_faixa)
+            db.add(analise)
+
+        analise.tom              = resultado["tom"]
+        analise.bpm              = resultado["bpm"]
+        analise.duracao_segundos = resultado["duracao_segundos"]
+        analise.acordes          = json.dumps(resultado["acordes"] or [])
+        if "compassos" in resultado and hasattr(Analise, "compassos"):
+            analise.compassos    = json.dumps(resultado["compassos"] or [])
+
         db.commit()
 
     except Exception as exc:
@@ -228,7 +244,8 @@ def obter_analise(
 ):
     """
     Retorna a análise detalhada da faixa (tom, bpm, duração, acordes).
-    Na primeira consulta, executa a análise via librosa e persiste na tabela analises.
+    Se já processada em background, retorna diretamente da tabela analises.
+    Caso a análise ainda não exista (legado ou pendente), executa e persiste.
     """
     faixa = (
         db.query(Faixa)
@@ -248,6 +265,13 @@ def obter_analise(
             duracao_segundos=resultado["duracao_segundos"],
             acordes=json.dumps(resultado["acordes"] or []),
         )
+        if "compassos" in resultado and hasattr(Analise, "compassos"):
+            analise.compassos = json.dumps(resultado["compassos"] or [])
+
+        faixa.tom = resultado["tom"]
+        faixa.bpm = resultado["bpm"]
+        faixa.duracao_segundos = resultado["duracao_segundos"]
+        faixa.acordes = json.dumps(resultado["acordes"] or [])
         faixa.status = "processado"
         db.add(analise)
         db.commit()
@@ -263,4 +287,40 @@ def obter_analise(
         duracao_segundos=analise.duracao_segundos,
         acordes=acordes_lista,
         status=faixa.status,
+    )
+
+
+@router.get("/{id_faixa}/audio")
+def obter_audio_faixa(
+    id_faixa: int,
+    usuario_atual: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Serve o arquivo de áudio da faixa para reprodução no frontend (RF12).
+    Suporta streaming e HTTP Range Requests (206 Partial Content).
+    """
+    faixa = (
+        db.query(Faixa)
+        .filter(Faixa.id_faixa == id_faixa, Faixa.id_usuario == usuario_atual.id_usuario)
+        .first()
+    )
+    if not faixa:
+        raise HTTPException(status_code=404, detail="Faixa não encontrada.")
+
+    caminho = Path(faixa.caminho_arquivo)
+    if not caminho.is_file():
+        raise HTTPException(status_code=404, detail="Arquivo de áudio não encontrado no servidor.")
+
+    ext = caminho.suffix.lower().lstrip(".")
+    media_types = {
+        "mp3": "audio/mpeg",
+        "wav": "audio/wav",
+    }
+    media_type = media_types.get(ext, "application/octet-stream")
+
+    return FileResponse(
+        path=caminho,
+        media_type=media_type,
+        filename=faixa.nome_arquivo,
     )

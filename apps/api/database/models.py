@@ -47,6 +47,7 @@ class Analise(Base):
     bpm = Column(Float, nullable=True)
     duracao_segundos = Column(Float, nullable=True)
     acordes = Column(Text, nullable=False, default="[]")  # JSON: [{inicio, fim, acorde}]
+    compassos = Column(Text, nullable=False, default="[]")  # JSON: [{numero, inicio, fim, acordes}]
     criado_em = Column(DateTime(timezone=True), server_default=func.now())
 
     faixa = relationship("Faixa", back_populates="analise")
