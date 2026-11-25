@@ -1030,3 +1030,88 @@ h1, h2, .page-title, .tagline, .font-display {
 .profile-modal-btn-confirm:hover {
   background: #E02E32;
 }
+
+/* Embelezamento do botão de voltar*/
+
+.botao-voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  margin-bottom: 1.5rem;
+  background-color: transparent;
+  color: var(--color-cinza-claro, #a1a1aa);
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.botao-voltar:hover {
+  color: var(--color-amarelo-principal, #f5c518);
+}
+
+.botao-voltar:active {
+  transform: scale(0.97);
+}
+
+.botao-voltar-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.botao-voltar-modal-content {
+  background: #18181b;
+  border: 1px solid #2c2c2c;
+  border-radius: 10px;
+  padding: 20px;
+  max-width: 360px;
+  width: 90%;
+}
+
+.botao-voltar-modal-title {
+  color: #fff;
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.botao-voltar-modal-message {
+  color: #a1a1aa;
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 0 0 18px;
+}
+
+.botao-voltar-modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.botao-voltar-btn-cancelar,
+.botao-voltar-btn-confirmar {
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.botao-voltar-btn-cancelar {
+  background: transparent;
+  color: #fff;
+  border: 1px solid #2c2c2c;
+}
+
+.botao-voltar-btn-confirmar {
+  background: var(--color-amarelo-principal, #f5c518);
+  color: #000;
+  border: none;
+}
