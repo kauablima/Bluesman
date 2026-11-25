@@ -1,11 +1,23 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../service/api'
-import { FaixaMetadata, formatarTom, formatarBpm, formatarDuracao } from '../utils/audioMetadata'
+import {
+  FaixaMetadata,
+  formatarTom,
+  formatarTomResultado,
+  formatarBpm,
+  formatarDuracao
+} from '../utils/audioMetadata'
 import '../assets/dashboard.css'
 import '../assets/upload.css'
 
 type Faixa = FaixaMetadata
+
+interface AnaliseResumo {
+  tom: string | null
+  bpm: number | null
+  duracao_segundos: number | null
+}
 
 function DashboardPage(): React.JSX.Element {
   const [scores, setScores] = useState<Faixa[]>([])
@@ -34,30 +46,52 @@ function DashboardPage(): React.JSX.Element {
     }
   }
 
-
-
-  // Função para buscar as faixas no back-end
   const fetchPartituras = async (): Promise<void> => {
     const token = localStorage.getItem('@Bluesman:token')
 
-    // Se não tiver token, manda de volta pro login
     if (!token) {
       navigate('/login')
       return
     }
     try {
       const response = await api.get<Faixa[]>('/faixas')
-      setScores(response.data)
+      const faixasBase = response.data
 
-      // Se o modal de detalhes estiver aberto com uma faixa, atualiza os dados dela também
+      const faixasCompletas = await Promise.all(
+        faixasBase.map(async (faixa) => {
+          const faltandoDados =
+            !faixa.tom || faixa.bpm == null || faixa.duracao_segundos == null
+
+          if (faixa.status === 'processado' && faltandoDados) {
+            try {
+              const resAnalise = await api.get<AnaliseResumo>(
+                `/faixas/${faixa.id_faixa}/analise`
+              )
+              return {
+                ...faixa,
+                tom: faixa.tom || resAnalise.data.tom,
+                bpm: faixa.bpm ?? resAnalise.data.bpm,
+                duracao_segundos:
+                  faixa.duracao_segundos ?? resAnalise.data.duracao_segundos
+              }
+            } catch {
+              return faixa
+            }
+          }
+
+          return faixa
+        })
+      )
+
+      setScores(faixasCompletas)
+
       setAvisoCifra((faixaAtual) => {
         if (!faixaAtual) return null
-        const atualizada = response.data.find((f) => f.id_faixa === faixaAtual.id_faixa)
+        const atualizada = faixasCompletas.find((f) => f.id_faixa === faixaAtual.id_faixa)
         return atualizada || faixaAtual
       })
     } catch (error) {
       console.error('Erro ao buscar partituras:', error)
-      // Se o token expirou ou for inválido, derruba pro login
       if ((error as { response?: { status?: number } }).response?.status === 401) {
         navigate('/login')
       }
@@ -68,7 +102,6 @@ function DashboardPage(): React.JSX.Element {
     fetchPartituras()
   }, [navigate])
 
-  // Auto-refresh: se houver faixas sendo processadas em segundo plano, consulta periodicamente
   useEffect(() => {
     const temProcessando = scores.some(
       (s) => s.status === 'enviado' || s.status === 'processando'
@@ -82,136 +115,117 @@ function DashboardPage(): React.JSX.Element {
     return () => clearInterval(intervalId)
   }, [scores])
 
-  // Função auxiliar para formatar a data que vem do banco
   const formatarData = (dataString: string): string => {
     const data = new Date(dataString)
     return data.toLocaleDateString('pt-BR')
   }
 
+  const exibirTom = (tom?: string | null): string => {
+    if (!tom || !tom.trim()) return '—'
+    return formatarTomResultado(tom)
+  }
+
+  const exibirDuracao = (duracao?: number | null): string => {
+    if (typeof duracao !== 'number' || Number.isNaN(duracao) || duracao <= 0) return '—'
+    return formatarDuracao(duracao)
+  }
+
+  const exibirBpm = (bpm?: number | null): string => {
+    if (typeof bpm !== 'number' || Number.isNaN(bpm) || bpm <= 0) return '—'
+    return formatarBpm(bpm)
+  }
+
   return (
     <>
-      {/* CONTEÚDO PRINCIPAL */}
-        <header className="dashboard-header">
-          <div className="header-titles">
-            <h1 className="welcome-title font-display">Bem-Vindo!</h1>
-            <span className="music-count">
-              {scores.length} {scores.length === 1 ? 'Música' : 'Músicas'}
-            </span>
-          </div>
+      <header className="dashboard-header">
+        <div className="header-titles">
+          <h1 className="welcome-title font-display">Bem-Vindo!</h1>
+          <span className="music-count">
+            {scores.length} {scores.length === 1 ? 'Música' : 'Músicas'}
+          </span>
+        </div>
 
-          <Link to="/upload" className="btn btn-primary btn-add">
-            + Adicionar
-          </Link>
-        </header>
+        <Link to="/upload" className="btn btn-primary btn-add">
+          + Adicionar
+        </Link>
+      </header>
 
-        {/* TABELA DE PARTITURAS */}
-        <section className="scores-list">
-          {/* Cabeçalho da Lista */}
-          <div className="score-grid-layout faixa-cols list-header">
-            <div>ARQUIVO</div>
-            <div>INSTRUMENTO</div>
-            <div>FORMATO</div>
-            <div>STATUS</div>
-            <div>DATA</div>
-            <div></div>
-          </div>
+      <section className="scores-list">
+        <div className="score-grid-layout faixa-cols list-header">
+          <div>ARQUIVO</div>
+          <div>INSTRUMENTO</div>
+          <div>TOM</div>
+          <div>DURAÇÃO</div>
+          <div>BPM</div>
+          <div></div>
+        </div>
 
-          {/* Linhas da Lista */}
-          {scores.map((score) => {
-            const metadadosTexto = [
-              score.tom ? formatarTom(score.tom) : null,
-              score.bpm ? formatarBpm(score.bpm) : null,
-              score.duracao_segundos ? formatarDuracao(score.duracao_segundos) : null
-            ]
-              .filter(Boolean)
-              .join(' • ')
-
-            return (
+        {scores.map((score) => (
+          <div
+            key={score.id_faixa}
+            className="score-grid-layout faixa-cols score-row"
+            onClick={() => navigate(`/resultado/${score.id_faixa}`)}
+          >
+            <div className="score-title-col">
               <div
-                key={score.id_faixa}
-                className="score-grid-layout faixa-cols score-row"
-                onClick={() => navigate(`/resultado/${score.id_faixa}`)}
+                className="score-thumb"
+                style={{
+                  backgroundColor: 'var(--color-cinza-escuro-3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.2rem'
+                }}
               >
-                <div className="score-title-col">
-                  <div
-                    className="score-thumb"
-                    style={{
-                      backgroundColor: 'var(--color-cinza-escuro-3)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '1.2rem'
-                    }}
-                  >
-                    🎵
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                    <span className="score-text" title={score.nome_arquivo}>
-                      {score.nome_arquivo.replace(/\.[^/.]+$/, '')}
-                    </span>
-                    {score.status === 'processado' && metadadosTexto && (
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          color: 'var(--color-amarelo-principal)',
-                          marginTop: '2px',
-                          fontWeight: 500
-                        }}
-                      >
-                        {metadadosTexto}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="score-subtext" style={{ textTransform: 'capitalize' }}>
-                  {score.instrumento}
-                </div>
-                <div className="score-subtext" style={{ textTransform: 'uppercase' }}>
-                  {score.formato}
-                </div>
-                <div>
-                  <span className={`status-pill ${score.status}`}>
-                    {score.status === 'processado'
-                      ? '● Processado'
-                      : score.status === 'processando'
-                      ? '◌ Analisando...'
-                      : score.status === 'erro'
-                      ? '✕ Erro'
-                      : '● Enviado'}
-                  </span>
-                </div>
-                <div className="score-subtext">{formatarData(score.criado_em)}</div>
-                <div style={{ textAlign: 'right' }}>
-                  <button
-                    type="button"
-                    className="up-file-remove"
-                    style={{ color: '#ff6b6b' }}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setErroExcluir('')
-                      setParaExcluir(score)
-                    }}
-                  >
-                    Excluir
-                  </button>
-                </div>
+                🎵
               </div>
-            )
-          })}
+              <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <span className="score-text" title={score.nome_arquivo}>
+                  {score.nome_arquivo.replace(/\.[^/.]+$/, '')}
+                </span>
+              </div>
+            </div>
+            <div className="score-subtext" style={{ textTransform: 'capitalize' }}>
+              {score.instrumento}
+            </div>
+            <div className="score-subtext">
+              {exibirTom(score.tom)}
+            </div>
+            <div className="score-subtext">
+              {exibirDuracao(score.duracao_segundos)}
+            </div>
+            <div className="score-subtext">
+              {exibirBpm(score.bpm)}
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <button
+                type="button"
+                className="up-file-remove"
+                style={{ color: '#ff6b6b' }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setErroExcluir('')
+                  setParaExcluir(score)
+                }}
+              >
+                Excluir
+              </button>
+            </div>
+          </div>
+        ))}
 
-          {/* Mensagem caso o banco esteja vazio */}
-          {scores.length === 0 && (
-            <p
-              style={{
-                color: 'var(--color-cinza-claro)',
-                marginTop: '2rem',
-                textAlign: 'center'
-              }}
-            >
-              Você ainda não possui partituras. Clique em &quot;+ Adicionar&quot; para começar!
-            </p>
-          )}
-        </section>
+        {scores.length === 0 && (
+          <p
+            style={{
+              color: 'var(--color-cinza-claro)',
+              marginTop: '2rem',
+              textAlign: 'center'
+            }}
+          >
+            Você ainda não possui partituras. Clique em &quot;+ Adicionar&quot; para começar!
+          </p>
+        )}
+      </section>
 
       {paraExcluir && (
         <div className="loading-overlay">
@@ -249,7 +263,6 @@ function DashboardPage(): React.JSX.Element {
         </div>
       )}
 
-      {/* RF10: Modal de Detalhes da Faixa com Metadados */}
       {avisoCifra && (
         <div className="loading-overlay">
           <div className="up-modal" style={{ maxWidth: '520px' }}>
@@ -277,7 +290,6 @@ function DashboardPage(): React.JSX.Element {
               </span>
             </div>
 
-            {/* Metadados RF10 */}
             {avisoCifra.status === 'processado' ? (
               <>
                 <div className="metadata-grid">
@@ -308,7 +320,6 @@ function DashboardPage(): React.JSX.Element {
                   }}
                 >
                   <p style={{ color: 'var(--color-cinza-claro)', fontSize: '13px', margin: 0, lineHeight: 1.5 }}>
-
                     A transcrição visual de cifras está em desenvolvimento.
                   </p>
                 </div>
