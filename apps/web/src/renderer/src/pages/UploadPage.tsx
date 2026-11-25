@@ -159,8 +159,8 @@ function UploadPage(): React.JSX.Element {
 
   return (
     <>
-      <Voltar
-        rotaPadrao="/dashboard"Botao
+      <BotaoVoltar
+        rotaPadrao="/dashboard"
         mensagemConfirmacao="Essa ação irá fazer com que cancele a atual transcrição e não salvará os áudios importados"
       />
       {step === 1 && (
