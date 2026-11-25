@@ -13,6 +13,7 @@ import {
 import '../assets/upload.css'
 import '../assets/resultado.css'
 import { AcordeDiagrama } from '../components/acordeDiagrama'
+import { BotaoVoltar } from '../components/BotaoVoltar'
 
 function ResultadoPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
@@ -80,6 +81,7 @@ function ResultadoPage(): React.JSX.Element {
   return (
     <div className="resultado-page">
       <header className="newscore-header">
+        <BotaoVoltar />
         <h1 className="newscore-title font-display">
           Resultado musical
         </h1>
