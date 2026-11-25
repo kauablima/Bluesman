@@ -6,7 +6,7 @@ from typing import List
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from database.models import Usuario, Faixa, Analise
 from depedencies import get_db, get_current_user
@@ -69,8 +69,11 @@ def _processar_metadados(id_faixa: int, caminho: str, db_factory) -> None:
     except Exception as exc:
         logger.error("Falha ao analisar faixa %s: %s", id_faixa, exc)
         try:
-            faixa.status = "erro"
-            db.commit()
+            db.rollback()
+            faixa_erro = db.query(Faixa).filter(Faixa.id_faixa == id_faixa).first()
+            if faixa_erro:
+                faixa_erro.status = "erro"
+                db.commit()
         except Exception:
             pass
     finally:
@@ -94,17 +97,40 @@ def _mime_valido(conteudo: bytes, extensao: str) -> bool:
     assinaturas = _MAGIC_BYTES.get(extensao, [])
     return any(conteudo.startswith(sig) for sig in assinaturas)
 
+def _serializar_faixa_response(faixa: Faixa) -> FaixaResponse:
+    """Monta FaixaResponse com fallback para os metadados persistidos em analises."""
+    analise = faixa.analise
+    return FaixaResponse(
+        id_faixa=faixa.id_faixa,
+        nome_arquivo=faixa.nome_arquivo,
+        instrumento=faixa.instrumento,
+        formato=faixa.formato,
+        status=faixa.status,
+        tom=faixa.tom if faixa.tom is not None else (analise.tom if analise else None),
+        bpm=faixa.bpm if faixa.bpm is not None else (analise.bpm if analise else None),
+        duracao_segundos=(
+            faixa.duracao_segundos
+            if faixa.duracao_segundos is not None
+            else (analise.duracao_segundos if analise else None)
+        ),
+        acordes=faixa.acordes if faixa.acordes is not None else (analise.acordes if analise else None),
+        criado_em=faixa.criado_em,
+    )
+
+
 @router.get("", response_model=List[FaixaResponse])
 def listar_faixas(
     usuario_atual: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    return (
+    faixas = (
         db.query(Faixa)
+        .options(joinedload(Faixa.analise))
         .filter(Faixa.id_usuario == usuario_atual.id_usuario)
         .order_by(Faixa.criado_em.desc())
         .all()
     )
+    return [_serializar_faixa_response(faixa) for faixa in faixas]
 
 
 @router.post("/upload", response_model=List[FaixaResponse], status_code=201)
@@ -228,12 +254,13 @@ def detalhar_faixa(
     """Retorna os dados de uma faixa específica. Usado pelo frontend para polling de status (RF10)."""
     faixa = (
         db.query(Faixa)
+        .options(joinedload(Faixa.analise))
         .filter(Faixa.id_faixa == id_faixa, Faixa.id_usuario == usuario_atual.id_usuario)
         .first()
     )
     if not faixa:
         raise HTTPException(status_code=404, detail="Faixa não encontrada.")
-    return faixa
+    return _serializar_faixa_response(faixa)
 
 
 @router.get("/{id_faixa}/analise", response_model=AnaliseResponse)

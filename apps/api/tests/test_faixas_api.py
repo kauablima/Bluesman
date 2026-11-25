@@ -459,3 +459,208 @@ class TestProcessarMetadadosBackground:
         acordes_analise = json.loads(analise.acordes)
         assert len(acordes_analise) == 2
         assert acordes_analise[1]["acorde"] == "G"
+
+    def test_processar_metadados_erro_faz_rollback_e_marca_status_erro(self, db_session, monkeypatch, tmp_path):
+        """Se ocorrer falha na análise, deve atualizar status para 'erro' sem travar em 'processando'."""
+        session, session_factory = db_session
+
+        user = Usuario(
+            nome="User Erro",
+            email="erro@bluesman.com",
+            senha_hash="dummy",
+            instrumento_principal="piano",
+            nivel_maestria="iniciante",
+        )
+        session.add(user)
+        session.commit()
+
+        fake_audio = tmp_path / "corrompido.mp3"
+        fake_audio.write_bytes(b"corrupted")
+
+        faixa = Faixa(
+            id_usuario=user.id_usuario,
+            nome_arquivo="corrompido.mp3",
+            caminho_arquivo=str(fake_audio),
+            instrumento="piano",
+            formato="mp3",
+            status="enviado",
+        )
+        session.add(faixa)
+        session.commit()
+        session.refresh(faixa)
+
+        def _falhar(_caminho):
+            raise RuntimeError("Erro simulado ao decodificar áudio")
+
+        monkeypatch.setattr("models.faixa.analisar_audio", _falhar)
+
+        _processar_metadados(faixa.id_faixa, faixa.caminho_arquivo, session_factory)
+
+        session.expire_all()
+        faixa_atualizada = session.query(Faixa).filter(Faixa.id_faixa == faixa.id_faixa).first()
+        assert faixa_atualizada.status == "erro"
+        assert faixa_atualizada.tom is None
+        assert faixa_atualizada.bpm is None
+        assert faixa_atualizada.duracao_segundos is None
+
+
+# ---------------------------------------------------------------------------
+# Testes do Endpoint de Histórico (GET /faixas) — Card 49
+# ---------------------------------------------------------------------------
+
+class TestHistoricoFaixas:
+    def test_listar_faixas_retorna_tom_bpm_duracao_para_faixas_analisadas(self, client, usuario_teste, tmp_path):
+        """GET /faixas deve devolver tom, bpm e duracao_segundos preenchidos para faixas analisadas."""
+        test_client, session = client
+        user, token = usuario_teste
+
+        arquivo = tmp_path / "analisada.mp3"
+        arquivo.write_bytes(b"dummy")
+
+        faixa = Faixa(
+            id_usuario=user.id_usuario,
+            nome_arquivo="analisada.mp3",
+            caminho_arquivo=str(arquivo),
+            instrumento="violão",
+            formato="mp3",
+            status="processado",
+            tom="Lám",
+            bpm=118.5,
+            duracao_segundos=240.3,
+            acordes="[]",
+        )
+        session.add(faixa)
+        session.commit()
+
+        resp = test_client.get(
+            "/faixas",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+        lista = resp.json()
+        assert len(lista) == 1
+
+        item = lista[0]
+        assert item["id_faixa"] == faixa.id_faixa
+        assert item["tom"] == "Lám"
+        assert item["bpm"] == 118.5
+        assert item["duracao_segundos"] == 240.3
+        assert isinstance(item["tom"], str)
+        assert isinstance(item["bpm"], float)
+        assert isinstance(item["duracao_segundos"], float)
+
+    def test_listar_faixas_retorna_nulo_para_faixas_antigas_sem_analise(self, client, usuario_teste, tmp_path):
+        """Faixas antigas sem tom, bpm ou duracao_segundos devem retornar null sem erro."""
+        test_client, session = client
+        user, token = usuario_teste
+
+        arquivo = tmp_path / "antiga.wav"
+        arquivo.write_bytes(b"RIFF")
+
+        faixa = Faixa(
+            id_usuario=user.id_usuario,
+            nome_arquivo="antiga.wav",
+            caminho_arquivo=str(arquivo),
+            instrumento="piano",
+            formato="wav",
+            status="enviado",
+            tom=None,
+            bpm=None,
+            duracao_segundos=None,
+            acordes=None,
+        )
+        session.add(faixa)
+        session.commit()
+
+        resp = test_client.get(
+            "/faixas",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+        lista = resp.json()
+        assert len(lista) == 1
+
+        item = lista[0]
+        assert item["id_faixa"] == faixa.id_faixa
+        assert item["tom"] is None
+        assert item["bpm"] is None
+        assert item["duracao_segundos"] is None
+
+    def test_listar_faixas_faz_fallback_para_analises_quando_faixa_nula(self, client, usuario_teste, tmp_path):
+        """Se a tabela faixas estiver sem metadados mas existir registro em analises, usa os valores da análise."""
+        test_client, session = client
+        user, token = usuario_teste
+
+        arquivo = tmp_path / "dessincronizada.mp3"
+        arquivo.write_bytes(b"dummy")
+
+        faixa = Faixa(
+            id_usuario=user.id_usuario,
+            nome_arquivo="dessincronizada.mp3",
+            caminho_arquivo=str(arquivo),
+            instrumento="violão",
+            formato="mp3",
+            status="processado",
+            tom=None,
+            bpm=None,
+            duracao_segundos=None,
+        )
+        session.add(faixa)
+        session.commit()
+        session.refresh(faixa)
+
+        analise = Analise(
+            id_faixa=faixa.id_faixa,
+            tom="Sol#m",
+            bpm=99.38,
+            duracao_segundos=10.58,
+            acordes="[]",
+        )
+        session.add(analise)
+        session.commit()
+
+        resp = test_client.get(
+            "/faixas",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+        lista = resp.json()
+        assert len(lista) == 1
+
+        item = lista[0]
+        assert item["tom"] == "Sol#m"
+        assert item["bpm"] == 99.38
+        assert item["duracao_segundos"] == 10.58
+
+    def test_listar_faixas_requer_autenticacao_e_isola_usuarios(self, client, usuario_teste, outro_usuario_teste, tmp_path):
+        test_client, session = client
+        user1, token1 = usuario_teste
+        _, token2 = outro_usuario_teste
+
+        assert test_client.get("/faixas").status_code == 401
+
+        arquivo = tmp_path / "user1.mp3"
+        arquivo.write_bytes(b"dummy")
+
+        faixa = Faixa(
+            id_usuario=user1.id_usuario,
+            nome_arquivo="user1.mp3",
+            caminho_arquivo=str(arquivo),
+            instrumento="violão",
+            formato="mp3",
+            status="processado",
+            tom="Dó",
+            bpm=110.0,
+            duracao_segundos=120.0,
+        )
+        session.add(faixa)
+        session.commit()
+
+        resp_u1 = test_client.get("/faixas", headers={"Authorization": f"Bearer {token1}"})
+        assert resp_u1.status_code == 200
+        assert len(resp_u1.json()) == 1
+
+        resp_u2 = test_client.get("/faixas", headers={"Authorization": f"Bearer {token2}"})
+        assert resp_u2.status_code == 200
+        assert resp_u2.json() == []
+
