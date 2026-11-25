@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../service/api'
 import { FaixaMetadata, formatarTom, formatarBpm, formatarDuracao } from '../utils/audioMetadata'
 import '../assets/upload.css'
+import { BotaoVoltar } from '../components/BotaoVoltar'
 
 const INSTRUMENTOS = [
   {
@@ -158,6 +159,10 @@ function UploadPage(): React.JSX.Element {
 
   return (
     <>
+      <Voltar
+        rotaPadrao="/dashboard"Botao
+        mensagemConfirmacao="Essa ação irá fazer com que cancele a atual transcrição e não salvará os áudios importados"
+      />
       {step === 1 && (
         <>
           <header className="newscore-header">
