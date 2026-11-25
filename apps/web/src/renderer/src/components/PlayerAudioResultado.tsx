@@ -1,5 +1,5 @@
 import React from 'react'
-import { Pause, Play, VolumeX } from 'lucide-react'
+import { LocateFixed, Pause, Play, VolumeX } from 'lucide-react'
 import { StatusReproducaoAudio } from '../hooks/useAudioSync'
 import { formatarTempoCompasso } from '../utils/cifraCompasso'
 import '../assets/playerAudio.css'
@@ -14,13 +14,16 @@ export interface PlayerAudioResultadoProps {
   compassoAtivoNumero?: number | null
   acordeAtivoCifra?: string | null
   acordeAtivoNome?: string | null
+  rolagemAutomatica: boolean
+  onAlternarRolagemAutomatica: () => void
   onAlternarReproducao: () => void
   onBuscarTempo: (segundos: number) => void
 }
 
 /**
- * Player de áudio integrado à tela de resultado musical (RF12 / Task #45).
- * Permite tocar, pausar e navegar pela faixa com feedback do compasso/acorde atual.
+ * Barra de reprodução fixa na base da janela (RF12 / Task #45).
+ * Mantém Tocar/Pausar, progresso, acorde atual e toggle de rolagem automática
+ * sempre acessíveis sem precisar rolar a página.
  */
 export const PlayerAudioResultado: React.FC<PlayerAudioResultadoProps> = ({
   status,
@@ -32,6 +35,8 @@ export const PlayerAudioResultado: React.FC<PlayerAudioResultadoProps> = ({
   compassoAtivoNumero = null,
   acordeAtivoCifra = null,
   acordeAtivoNome = null,
+  rolagemAutomatica,
+  onAlternarRolagemAutomatica,
   onAlternarReproducao,
   onBuscarTempo
 }) => {
@@ -47,74 +52,101 @@ export const PlayerAudioResultado: React.FC<PlayerAudioResultadoProps> = ({
   }
 
   return (
-    <section
-      className={`player-audio-bar ${isTocando ? 'player-audio-bar--tocando' : ''} ${isIndisponivel ? 'player-audio-bar--indisponivel' : ''}`}
+    <aside
+      className={`player-audio-dock ${isTocando ? 'player-audio-dock--tocando' : ''} ${isIndisponivel ? 'player-audio-dock--indisponivel' : ''}`}
       aria-label="Reprodutor de áudio da faixa"
     >
-      <div className="player-audio-principal">
-        <button
-          type="button"
-          className={`player-audio-btn ${isTocando ? 'player-audio-btn--pausar' : ''}`}
-          onClick={onAlternarReproducao}
-          disabled={isIndisponivel}
-          aria-label={isTocando ? 'Pausar áudio' : 'Tocar áudio'}
-        >
+      <div className="player-audio-dock-inner">
+        <div className="player-audio-principal">
+          <button
+            type="button"
+            className={`player-audio-btn ${isTocando ? 'player-audio-btn--pausar' : ''}`}
+            onClick={onAlternarReproducao}
+            disabled={isIndisponivel}
+            aria-label={isTocando ? 'Pausar áudio' : 'Tocar áudio'}
+          >
+            {isIndisponivel ? (
+              <VolumeX size={16} aria-hidden="true" />
+            ) : isTocando ? (
+              <Pause size={16} aria-hidden="true" />
+            ) : (
+              <Play size={16} aria-hidden="true" />
+            )}
+            <span>{isTocando ? 'Pausar' : 'Tocar'}</span>
+          </button>
+
           {isIndisponivel ? (
-            <VolumeX size={16} aria-hidden="true" />
-          ) : isTocando ? (
-            <Pause size={16} aria-hidden="true" />
+            <p className="player-audio-aviso" role="status">
+              {mensagemIndisponivel || 'Áudio indisponível para reprodução no momento.'}
+            </p>
           ) : (
-            <Play size={16} aria-hidden="true" />
+            <div className="player-audio-progresso-grupo">
+              <span className="player-audio-tempo" aria-label="Tempo atual">
+                {formatarTempoCompasso(tempoAtual)}
+              </span>
+
+              <input
+                type="range"
+                className="player-audio-range"
+                min={0}
+                max={duracaoSegura || 1}
+                step={0.05}
+                value={Math.min(tempoAtual, duracaoSegura || 1)}
+                disabled={duracaoSegura <= 0}
+                onChange={handleSeek}
+                aria-label="Linha do tempo do áudio"
+                style={{ '--progresso': `${progressoPercentual}%` } as React.CSSProperties}
+              />
+
+              <span
+                className="player-audio-tempo player-audio-tempo--total"
+                aria-label="Duração total"
+              >
+                {formatarTempoCompasso(duracaoSegura)}
+              </span>
+            </div>
           )}
-          <span>{isTocando ? 'Pausar' : 'Tocar'}</span>
-        </button>
 
-        {isIndisponivel ? (
-          <p className="player-audio-aviso" role="status">
-            {mensagemIndisponivel || 'Áudio indisponível para reprodução no momento.'}
-          </p>
-        ) : (
-          <div className="player-audio-progresso-grupo">
-            <span className="player-audio-tempo" aria-label="Tempo atual">
-              {formatarTempoCompasso(tempoAtual)}
-            </span>
+          <button
+            type="button"
+            className={`player-audio-scroll-btn ${rolagemAutomatica ? 'player-audio-scroll-btn--ativo' : ''}`}
+            onClick={onAlternarRolagemAutomatica}
+            disabled={isIndisponivel}
+            aria-pressed={rolagemAutomatica}
+            title={
+              rolagemAutomatica
+                ? 'Desativar rolagem automática'
+                : 'Ativar rolagem automática'
+            }
+          >
+            <LocateFixed size={15} aria-hidden="true" />
+            <span>Rolagem automática</span>
+          </button>
+        </div>
 
-            <input
-              type="range"
-              className="player-audio-range"
-              min={0}
-              max={duracaoSegura || 1}
-              step={0.05}
-              value={Math.min(tempoAtual, duracaoSegura || 1)}
-              disabled={duracaoSegura <= 0}
-              onChange={handleSeek}
-              aria-label="Linha do tempo do áudio"
-              style={{ '--progresso': `${progressoPercentual}%` } as React.CSSProperties}
-            />
-
-            <span className="player-audio-tempo player-audio-tempo--total" aria-label="Duração total">
-              {formatarTempoCompasso(duracaoSegura)}
-            </span>
+        {!isIndisponivel && (acordeAtivoCifra || compassoAtivoNumero != null) && (
+          <div className="player-audio-agora" aria-live="polite">
+            <span className="player-audio-agora-dot" aria-hidden="true" />
+            {compassoAtivoNumero != null && (
+              <span className="player-audio-agora-compasso">
+                Compasso {compassoAtivoNumero}
+              </span>
+            )}
+            {acordeAtivoCifra && (
+              <strong className="player-audio-agora-cifra font-display">
+                {acordeAtivoCifra}
+              </strong>
+            )}
+            {acordeAtivoNome && (
+              <span className="player-audio-agora-nome">{acordeAtivoNome}</span>
+            )}
+            {status === 'pausado' && (
+              <span className="player-audio-agora-status">Pausado</span>
+            )}
           </div>
         )}
       </div>
-
-      {!isIndisponivel && (acordeAtivoCifra || compassoAtivoNumero != null) && (
-        <div className="player-audio-agora" aria-live="polite">
-          <span className="player-audio-agora-dot" aria-hidden="true" />
-          {compassoAtivoNumero != null && (
-            <span className="player-audio-agora-compasso">Compasso {compassoAtivoNumero}</span>
-          )}
-          {acordeAtivoCifra && (
-            <strong className="player-audio-agora-cifra font-display">{acordeAtivoCifra}</strong>
-          )}
-          {acordeAtivoNome && (
-            <span className="player-audio-agora-nome">{acordeAtivoNome}</span>
-          )}
-          {status === 'pausado' && <span className="player-audio-agora-status">Pausado</span>}
-        </div>
-      )}
-    </section>
+    </aside>
   )
 }
 

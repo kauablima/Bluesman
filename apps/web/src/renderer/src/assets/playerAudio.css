@@ -1,35 +1,54 @@
 /* =========================================================
-   RF12 — Reprodutor de Áudio Sincronizado na Tela de Resultado
+   RF12 — Barra Fixa de Reprodução de Áudio na Base da Janela
    Segue a paleta e tokens visuais oficiais do Bluesman
    ========================================================= */
 
-.player-audio-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 22px;
-  padding: 16px 20px;
-  background: var(--color-cinza-escuro-1);
-  border: 1px solid var(--color-cinza-escuro-3);
-  border-radius: 14px;
+/* Respiro inferior para o conteúdo da página nunca ficar encoberto pela barra fixa */
+.resultado-page--com-player {
+  padding-bottom: 140px;
+}
+
+.player-audio-dock {
+  position: fixed;
+  left: 260px; /* Respeita a largura fixa da sidebar do BluesManLayout */
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 12px 32px 14px;
+  background: rgba(18, 18, 18, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--color-cinza-escuro-3);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
-.player-audio-bar--tocando {
-  border-color: rgba(255, 222, 33, 0.55);
-  box-shadow: 0 8px 28px rgba(255, 222, 33, 0.08);
+.player-audio-dock--tocando {
+  border-top-color: rgba(255, 222, 33, 0.55);
+  box-shadow:
+    0 -10px 30px rgba(0, 0, 0, 0.6),
+    0 -2px 24px rgba(255, 222, 33, 0.08);
 }
 
-.player-audio-bar--indisponivel {
-  opacity: 0.78;
+.player-audio-dock--indisponivel {
+  background: rgba(22, 22, 22, 0.92);
+}
+
+.player-audio-dock-inner {
+  width: 100%;
+  max-width: 1036px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .player-audio-principal {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .player-audio-btn {
@@ -37,8 +56,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-width: 112px;
-  padding: 10px 20px;
+  min-width: 108px;
+  padding: 9px 18px;
   border: none;
   border-radius: var(--radius-pill, 999px);
   background: var(--color-amarelo-principal);
@@ -140,7 +159,48 @@
   cursor: pointer;
 }
 
+.player-audio-scroll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--color-cinza-escuro-3);
+  background: var(--color-cinza-escuro-2);
+  color: var(--color-cinza-claro);
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.player-audio-scroll-btn:hover:not(:disabled) {
+  border-color: rgba(255, 222, 33, 0.45);
+  color: var(--color-branco);
+}
+
+.player-audio-scroll-btn--ativo {
+  background: rgba(255, 222, 33, 0.14);
+  border-color: var(--color-amarelo-principal);
+  color: var(--color-amarelo-principal);
+}
+
+.player-audio-scroll-btn--ativo:hover:not(:disabled) {
+  background: rgba(255, 222, 33, 0.22);
+  color: var(--color-amarelo-principal);
+}
+
+.player-audio-scroll-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .player-audio-aviso {
+  flex: 1;
   color: var(--color-cinza-claro);
   font-size: 13px;
   margin: 0;
@@ -152,9 +212,9 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-cinza-escuro-3);
-  font-size: 13px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(58, 58, 58, 0.75);
+  font-size: 12.5px;
 }
 
 .player-audio-agora-dot {
@@ -172,7 +232,7 @@
 
 .player-audio-agora-cifra {
   color: var(--color-amarelo-principal);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -191,13 +251,32 @@
   font-weight: 600;
 }
 
-@media (max-width: 600px) {
-  .player-audio-principal {
-    flex-direction: column;
-    align-items: stretch;
+@media (max-width: 900px) {
+  .player-audio-dock {
+    padding: 12px 20px;
   }
 
-  .player-audio-btn {
-    width: 100%;
+  .player-audio-principal {
+    flex-wrap: wrap;
+  }
+
+  .player-audio-progresso-grupo {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .player-audio-scroll-btn {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .player-audio-dock {
+    left: 0;
+    padding: 10px 14px;
+  }
+
+  .resultado-page--com-player {
+    padding-bottom: 170px;
   }
 }
