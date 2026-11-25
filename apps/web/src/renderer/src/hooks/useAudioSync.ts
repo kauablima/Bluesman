@@ -38,6 +38,37 @@ export interface EstadoSincronizacaoAudio {
   irParaTempo: (segundos: number) => void
 }
 
+interface EstadoInternoAudio {
+  url: string | null
+  status: StatusReproducaoAudio
+  mensagemIndisponivel: string
+  tempoAtual: number
+  tempoAtivo: number | null
+  duracaoAudio: number
+}
+
+function criarEstadoInicial(url: string | null): EstadoInternoAudio {
+  if (!url) {
+    return {
+      url: null,
+      status: 'indisponivel',
+      mensagemIndisponivel: 'Áudio indisponível para esta faixa.',
+      tempoAtual: 0,
+      tempoAtivo: null,
+      duracaoAudio: 0
+    }
+  }
+
+  return {
+    url,
+    status: 'carregando',
+    mensagemIndisponivel: '',
+    tempoAtual: 0,
+    tempoAtivo: null,
+    duracaoAudio: 0
+  }
+}
+
 /**
  * Monta a URL de streaming autenticado via query parameter `?token=...`,
  * conforme contrato do backend: GET /faixas/{id_faixa}/audio?token={token}.
@@ -124,13 +155,14 @@ export function useAudioSync({
   const rafRef = useRef<number | null>(null)
   const ultimoTempoRenderRef = useRef<number>(-1)
 
-  const [status, setStatus] = useState<StatusReproducaoAudio>('carregando')
-  const [mensagemIndisponivel, setMensagemIndisponivel] = useState('')
-  const [tempoAtual, setTempoAtual] = useState(0)
-  const [tempoAtivo, setTempoAtivo] = useState<number | null>(null)
-  const [duracaoAudio, setDuracaoAudio] = useState<number>(0)
-
   const urlAudio = useMemo(() => construirUrlAudioFaixa(idFaixa), [idFaixa])
+  const [estadoInterno, setEstadoInterno] = useState<EstadoInternoAudio>(() =>
+    criarEstadoInicial(urlAudio)
+  )
+
+  // Deriva estado limpo automaticamente se a faixa (urlAudio) mudar, evitando setState síncrono no effect
+  const estado =
+    estadoInterno.url === urlAudio ? estadoInterno : criarEstadoInicial(urlAudio)
 
   const duracaoDosCompassos = useMemo(() => {
     if (compassos.length === 0) return 0
@@ -138,10 +170,12 @@ export function useAudioSync({
   }, [compassos])
 
   const duracao = useMemo(() => {
-    if (Number.isFinite(duracaoAudio) && duracaoAudio > 0) return duracaoAudio
+    if (Number.isFinite(estado.duracaoAudio) && estado.duracaoAudio > 0) {
+      return estado.duracaoAudio
+    }
     if (duracaoFallback != null && duracaoFallback > 0) return duracaoFallback
     return duracaoDosCompassos
-  }, [duracaoAudio, duracaoFallback, duracaoDosCompassos])
+  }, [estado.duracaoAudio, duracaoFallback, duracaoDosCompassos])
 
   const cancelarLoopRaf = useCallback((): void => {
     if (rafRef.current != null) {
@@ -150,28 +184,38 @@ export function useAudioSync({
     }
   }, [])
 
-  const iniciarLoopRaf = useCallback((): void => {
-    cancelarLoopRaf()
+  const iniciarLoopRaf = useCallback(
+    (urlAlvo: string): void => {
+      cancelarLoopRaf()
 
-    const atualizarFrame = (): void => {
-      const audio = audioRef.current
-      if (!audio || audio.paused || audio.ended) {
-        rafRef.current = null
-        return
-      }
+      const atualizarFrame = (): void => {
+        const audio = audioRef.current
+        if (!audio || audio.paused || audio.ended) {
+          rafRef.current = null
+          return
+        }
 
-      const atual = audio.currentTime
-      if (Math.abs(atual - ultimoTempoRenderRef.current) >= 0.016) {
-        ultimoTempoRenderRef.current = atual
-        setTempoAtual(atual)
-        setTempoAtivo(atual)
+        const atual = audio.currentTime
+        if (Math.abs(atual - ultimoTempoRenderRef.current) >= 0.016) {
+          ultimoTempoRenderRef.current = atual
+          setEstadoInterno((prev) => {
+            const base = prev.url === urlAlvo ? prev : criarEstadoInicial(urlAlvo)
+            return {
+              ...base,
+              status: 'tocando',
+              tempoAtual: atual,
+              tempoAtivo: atual
+            }
+          })
+        }
+
+        rafRef.current = window.requestAnimationFrame(atualizarFrame)
       }
 
       rafRef.current = window.requestAnimationFrame(atualizarFrame)
-    }
-
-    rafRef.current = window.requestAnimationFrame(atualizarFrame)
-  }, [cancelarLoopRaf])
+    },
+    [cancelarLoopRaf]
+  )
 
   useEffect(() => {
     cancelarLoopRaf()
@@ -179,11 +223,6 @@ export function useAudioSync({
 
     if (!urlAudio) {
       audioRef.current = null
-      setStatus('indisponivel')
-      setMensagemIndisponivel('Áudio indisponível para esta faixa.')
-      setTempoAtual(0)
-      setTempoAtivo(null)
-      setDuracaoAudio(0)
       return
     }
 
@@ -192,30 +231,42 @@ export function useAudioSync({
     audio.src = urlAudio
     audioRef.current = audio
 
-    setStatus('carregando')
-    setMensagemIndisponivel('')
-    setTempoAtual(0)
-    setTempoAtivo(null)
-    setDuracaoAudio(0)
+    const atualizarEstado = (
+      updater: (base: EstadoInternoAudio) => EstadoInternoAudio
+    ): void => {
+      setEstadoInterno((prev) => {
+        const base = prev.url === urlAudio ? prev : criarEstadoInicial(urlAudio)
+        return updater(base)
+      })
+    }
 
     const onLoadedMetadata = (): void => {
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        setDuracaoAudio(audio.duration)
-      }
-      setStatus((atual) => (atual === 'carregando' ? 'pronto' : atual))
+      const novaDuracao =
+        Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
+      atualizarEstado((base) => ({
+        ...base,
+        duracaoAudio: novaDuracao || base.duracaoAudio,
+        status: base.status === 'carregando' ? 'pronto' : base.status
+      }))
     }
 
     const onCanPlay = (): void => {
-      setStatus((atual) => (atual === 'carregando' ? 'pronto' : atual))
+      atualizarEstado((base) => ({
+        ...base,
+        status: base.status === 'carregando' ? 'pronto' : base.status
+      }))
     }
 
     const onPlay = (): void => {
       const atual = audio.currentTime
       ultimoTempoRenderRef.current = atual
-      setTempoAtual(atual)
-      setTempoAtivo(atual)
-      setStatus('tocando')
-      iniciarLoopRaf()
+      atualizarEstado((base) => ({
+        ...base,
+        status: 'tocando',
+        tempoAtual: atual,
+        tempoAtivo: atual
+      }))
+      iniciarLoopRaf(urlAudio)
     }
 
     const onPause = (): void => {
@@ -223,27 +274,36 @@ export function useAudioSync({
       if (audio.ended) return
       const atual = audio.currentTime
       ultimoTempoRenderRef.current = atual
-      setTempoAtual(atual)
-      setTempoAtivo(atual)
-      setStatus('pausado')
+      atualizarEstado((base) => ({
+        ...base,
+        status: 'pausado',
+        tempoAtual: atual,
+        tempoAtivo: atual
+      }))
     }
 
     const onEnded = (): void => {
       cancelarLoopRaf()
       audio.currentTime = 0
       ultimoTempoRenderRef.current = -1
-      setTempoAtual(0)
-      setTempoAtivo(null)
-      setStatus('pronto')
+      atualizarEstado((base) => ({
+        ...base,
+        status: 'pronto',
+        tempoAtual: 0,
+        tempoAtivo: null
+      }))
     }
 
     const onError = (): void => {
       cancelarLoopRaf()
       ultimoTempoRenderRef.current = -1
-      setTempoAtual(0)
-      setTempoAtivo(null)
-      setStatus('indisponivel')
-      setMensagemIndisponivel('Áudio original indisponível no servidor para esta faixa.')
+      atualizarEstado((base) => ({
+        ...base,
+        status: 'indisponivel',
+        mensagemIndisponivel: 'Áudio original indisponível no servidor para esta faixa.',
+        tempoAtual: 0,
+        tempoAtivo: null
+      }))
     }
 
     audio.addEventListener('loadedmetadata', onLoadedMetadata)
@@ -269,7 +329,7 @@ export function useAudioSync({
 
   const alternarReproducao = useCallback(async (): Promise<void> => {
     const audio = audioRef.current
-    if (!audio || status === 'indisponivel') return
+    if (!audio || !urlAudio || estado.status === 'indisponivel') return
 
     if (!audio.paused) {
       audio.pause()
@@ -280,16 +340,22 @@ export function useAudioSync({
       await audio.play()
     } catch {
       cancelarLoopRaf()
-      setStatus('indisponivel')
-      setMensagemIndisponivel('Não foi possível reproduzir o áudio desta faixa.')
-      setTempoAtivo(null)
+      setEstadoInterno((prev) => {
+        const base = prev.url === urlAudio ? prev : criarEstadoInicial(urlAudio)
+        return {
+          ...base,
+          status: 'indisponivel',
+          mensagemIndisponivel: 'Não foi possível reproduzir o áudio desta faixa.',
+          tempoAtivo: null
+        }
+      })
     }
-  }, [status, cancelarLoopRaf])
+  }, [urlAudio, estado.status, cancelarLoopRaf])
 
   const irParaTempo = useCallback(
     (segundos: number): void => {
       const audio = audioRef.current
-      if (!audio || status === 'indisponivel') return
+      if (!audio || !urlAudio || estado.status === 'indisponivel') return
 
       const limiteMaximo =
         Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duracao
@@ -300,25 +366,31 @@ export function useAudioSync({
 
       audio.currentTime = tempoNormalizado
       ultimoTempoRenderRef.current = tempoNormalizado
-      setTempoAtual(tempoNormalizado)
-      setTempoAtivo(tempoNormalizado)
+      setEstadoInterno((prev) => {
+        const base = prev.url === urlAudio ? prev : criarEstadoInicial(urlAudio)
+        return {
+          ...base,
+          tempoAtual: tempoNormalizado,
+          tempoAtivo: tempoNormalizado
+        }
+      })
     },
-    [status, duracao]
+    [urlAudio, estado.status, duracao]
   )
 
   const destaque = useMemo(
-    () => encontrarDestaqueNoTempo(compassos, tempoAtivo),
-    [compassos, tempoAtivo]
+    () => encontrarDestaqueNoTempo(compassos, estado.tempoAtivo),
+    [compassos, estado.tempoAtivo]
   )
 
   return {
-    status,
-    isTocando: status === 'tocando',
-    isPausado: status === 'pausado',
-    isIndisponivel: status === 'indisponivel',
-    mensagemIndisponivel,
-    tempoAtual,
-    tempoAtivo,
+    status: estado.status,
+    isTocando: estado.status === 'tocando',
+    isPausado: estado.status === 'pausado',
+    isIndisponivel: estado.status === 'indisponivel',
+    mensagemIndisponivel: estado.mensagemIndisponivel,
+    tempoAtual: estado.tempoAtual,
+    tempoAtivo: estado.tempoAtivo,
     duracao,
     compassoAtivoNumero: destaque.compassoAtivoNumero,
     acordeAtivo: destaque.acordeAtivo,

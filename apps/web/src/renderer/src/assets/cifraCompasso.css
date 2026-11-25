@@ -57,6 +57,18 @@
   transform: translateY(-2px);
 }
 
+.barra-acorde-card--ativo {
+  background: rgba(255, 222, 33, 0.12);
+  border-color: var(--color-amarelo-principal);
+  box-shadow: 0 0 0 1px rgba(255, 222, 33, 0.45), 0 8px 20px rgba(255, 222, 33, 0.14);
+  transform: translateY(-2px);
+}
+
+.barra-acorde-card--ativo .barra-acorde-legenda {
+  color: var(--color-amarelo-principal);
+  font-weight: 600;
+}
+
 .barra-acorde-diagrama .chord-svg {
   width: 78px;
   height: auto;

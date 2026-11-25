@@ -17,6 +17,8 @@ import '../assets/upload.css'
 import '../assets/resultado.css'
 import { BarraAcordesUnicos, GradeCompassos } from '../components/GradeCompassos'
 import { BotaoVoltar } from '../components/BotaoVoltar'
+import { PlayerAudioResultado } from '../components/PlayerAudioResultado'
+import { useAudioSync } from '../hooks/useAudioSync'
 
 function ResultadoPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
@@ -76,6 +78,12 @@ function ResultadoPage(): React.JSX.Element {
 
   const acordesUnicos = useMemo(() => extrairAcordesUnicos(compassos), [compassos])
 
+  const audioSync = useAudioSync({
+    idFaixa: id,
+    compassos,
+    duracaoFallback: analise?.duracao_segundos ?? null
+  })
+
   if (carregando) {
     return (
       <div className="resultado-carregando" role="status">
@@ -128,7 +136,26 @@ function ResultadoPage(): React.JSX.Element {
         </div>
       </section>
 
-      <BarraAcordesUnicos acordes={acordesUnicos} />
+      <BarraAcordesUnicos
+        acordes={acordesUnicos}
+        acordeAtivoCifra={audioSync.acordeAtivoCifra}
+      />
+
+      <PlayerAudioResultado
+        status={audioSync.status}
+        isTocando={audioSync.isTocando}
+        isIndisponivel={audioSync.isIndisponivel}
+        mensagemIndisponivel={audioSync.mensagemIndisponivel}
+        tempoAtual={audioSync.tempoAtual}
+        duracao={audioSync.duracao}
+        compassoAtivoNumero={audioSync.compassoAtivoNumero}
+        acordeAtivoCifra={audioSync.acordeAtivoCifra}
+        acordeAtivoNome={audioSync.acordeAtivoNome}
+        onAlternarReproducao={() => {
+          void audioSync.alternarReproducao()
+        }}
+        onBuscarTempo={audioSync.irParaTempo}
+      />
 
       <div className="resultado-controles-bar" role="toolbar" aria-label="Controles de visualização">
         <span className="resultado-controles-titulo">Visualização</span>
@@ -168,6 +195,13 @@ function ResultadoPage(): React.JSX.Element {
         origemDados={origemCompassos}
         exibirDiagramasInline={exibirDiagramasNaGrade}
         exibirLegenda={exibirLegenda}
+        compassoAtivoNumero={audioSync.compassoAtivoNumero}
+        tempoAtualSegundos={audioSync.tempoAtivo}
+        onCompassoClick={
+          !audioSync.isIndisponivel
+            ? (compasso) => audioSync.irParaTempo(compasso.inicio)
+            : undefined
+        }
       />
     </div>
   )

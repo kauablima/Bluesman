@@ -15,13 +15,17 @@ import '../assets/cifraCompasso.css'
 
 export interface BarraAcordesUnicosProps {
   acordes: AcordeUnicoItem[]
+  acordeAtivoCifra?: string | null
 }
 
 /**
  * Barra superior fixa estilo Cifra Club exibindo apenas uma instância
  * compacta de cada acorde único, na ordem em que aparece na música.
  */
-export const BarraAcordesUnicos: React.FC<BarraAcordesUnicosProps> = ({ acordes }) => {
+export const BarraAcordesUnicos: React.FC<BarraAcordesUnicosProps> = ({
+  acordes,
+  acordeAtivoCifra = null
+}) => {
   if (acordes.length === 0) return null
 
   return (
@@ -34,19 +38,23 @@ export const BarraAcordesUnicos: React.FC<BarraAcordesUnicosProps> = ({ acordes 
       </div>
 
       <div className="barra-acordes-lista" role="list">
-        {acordes.map((item) => (
-          <article
-            key={item.cifra}
-            className="barra-acorde-card"
-            role="listitem"
-            title={`${item.cifra} — ${item.nomeExtenso}`}
-          >
-            <div className="barra-acorde-diagrama">
-              <AcordeDiagrama chordName={item.cifra} isDimmed={false} />
-            </div>
-            <span className="barra-acorde-legenda">{item.nomeExtenso}</span>
-          </article>
-        ))}
+        {acordes.map((item) => {
+          const isAtivo = acordeAtivoCifra != null && acordeAtivoCifra === item.cifra
+          return (
+            <article
+              key={item.cifra}
+              className={`barra-acorde-card ${isAtivo ? 'barra-acorde-card--ativo' : ''}`}
+              role="listitem"
+              data-ativo={isAtivo ? 'true' : 'false'}
+              title={`${item.cifra} — ${item.nomeExtenso}`}
+            >
+              <div className="barra-acorde-diagrama">
+                <AcordeDiagrama chordName={item.cifra} isDimmed={false} />
+              </div>
+              <span className="barra-acorde-legenda">{item.nomeExtenso}</span>
+            </article>
+          )
+        })}
       </div>
     </section>
   )
