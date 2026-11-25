@@ -1,0 +1,203 @@
+/* =========================================================
+   RF12 — Reprodutor de Áudio Sincronizado na Tela de Resultado
+   Segue a paleta e tokens visuais oficiais do Bluesman
+   ========================================================= */
+
+.player-audio-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 16px 20px;
+  background: var(--color-cinza-escuro-1);
+  border: 1px solid var(--color-cinza-escuro-3);
+  border-radius: 14px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.player-audio-bar--tocando {
+  border-color: rgba(255, 222, 33, 0.55);
+  box-shadow: 0 8px 28px rgba(255, 222, 33, 0.08);
+}
+
+.player-audio-bar--indisponivel {
+  opacity: 0.78;
+}
+
+.player-audio-principal {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.player-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 112px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-amarelo-principal);
+  color: #111111;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
+}
+
+.player-audio-btn:hover:not(:disabled) {
+  background: var(--yellow-hover, #ffe55c);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(255, 222, 33, 0.25);
+}
+
+.player-audio-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.player-audio-btn:disabled {
+  background: var(--color-cinza-escuro-2);
+  color: var(--color-cinza-claro);
+  border: 1px solid var(--color-cinza-escuro-3);
+  cursor: not-allowed;
+}
+
+.player-audio-progresso-grupo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.player-audio-tempo {
+  color: var(--color-branco);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 40px;
+  text-align: center;
+}
+
+.player-audio-tempo--total {
+  color: var(--color-cinza-claro);
+}
+
+.player-audio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-amarelo-principal) 0%,
+    var(--color-amarelo-principal) var(--progresso, 0%),
+    var(--color-cinza-escuro-3) var(--progresso, 0%),
+    var(--color-cinza-escuro-3) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.player-audio-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.player-audio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-amarelo-principal);
+  border: 2px solid #111111;
+  box-shadow: 0 0 0 2px rgba(255, 222, 33, 0.3);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.player-audio-range::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.player-audio-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-amarelo-principal);
+  border: 2px solid #111111;
+  cursor: pointer;
+}
+
+.player-audio-aviso {
+  color: var(--color-cinza-claro);
+  font-size: 13px;
+  margin: 0;
+}
+
+/* Indicador discreto do compasso e acorde da vez */
+.player-audio-agora {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-cinza-escuro-3);
+  font-size: 13px;
+}
+
+.player-audio-agora-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-amarelo-principal);
+  box-shadow: 0 0 8px rgba(255, 222, 33, 0.7);
+}
+
+.player-audio-agora-compasso {
+  color: var(--color-cinza-claro);
+  font-weight: 600;
+}
+
+.player-audio-agora-cifra {
+  color: var(--color-amarelo-principal);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.player-audio-agora-nome {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.player-audio-agora-status {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-cinza-escuro-2);
+  border: 1px solid var(--color-cinza-escuro-3);
+  color: var(--color-cinza-claro);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .player-audio-principal {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .player-audio-btn {
+    width: 100%;
+  }
+}
