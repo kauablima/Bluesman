@@ -261,13 +261,15 @@ export interface GradeCompassosProps {
   exibirLegenda?: boolean
   compassoAtivoNumero?: number | null
   tempoAtualSegundos?: number | null
+  rolagemAutomatica?: boolean
+  isReproduzindo?: boolean
   onCompassoClick?: (compasso: CompassoItem) => void
   onAcordeClick?: (acorde: AcordeCompasso, compasso: CompassoItem) => void
 }
 
 /**
  * Grade responsiva de cifra organizada por compassos em linhas (RF13).
- * Pronta para receber o tempo atual do player de áudio no Card #45.
+ * Integrada à sincronização em tempo real e rolagem automática centralizada (RF12 / Card #45).
  */
 export const GradeCompassos: React.FC<GradeCompassosProps> = ({
   compassos,
@@ -276,11 +278,38 @@ export const GradeCompassos: React.FC<GradeCompassosProps> = ({
   exibirLegenda = true,
   compassoAtivoNumero = null,
   tempoAtualSegundos = null,
+  rolagemAutomatica = false,
+  isReproduzindo = false,
   onCompassoClick,
   onAcordeClick
 }) => {
   const [acordePopoverAbertoId, setAcordePopoverAbertoId] = useState<string | null>(null)
   const containerRef = useRef<HTMLElement | null>(null)
+  const ultimoCompassoRoladoRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!rolagemAutomatica || !isReproduzindo || compassoAtivoNumero == null) {
+      ultimoCompassoRoladoRef.current = null
+      return
+    }
+
+    if (ultimoCompassoRoladoRef.current === compassoAtivoNumero) return
+
+    const container = containerRef.current
+    if (!container) return
+
+    const elementoCompasso = container.querySelector<HTMLElement>(
+      `[data-compasso="${compassoAtivoNumero}"]`
+    )
+    if (!elementoCompasso) return
+
+    ultimoCompassoRoladoRef.current = compassoAtivoNumero
+    elementoCompasso.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+      inline: 'nearest'
+    })
+  }, [rolagemAutomatica, isReproduzindo, compassoAtivoNumero])
 
   useEffect(() => {
     if (!acordePopoverAbertoId) return

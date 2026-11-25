@@ -29,6 +29,7 @@ function ResultadoPage(): React.JSX.Element {
   const [erro, setErro] = useState('')
   const [exibirDiagramasNaGrade, setExibirDiagramasNaGrade] = useState(false)
   const [exibirLegenda, setExibirLegenda] = useState(true)
+  const [rolagemAutomatica, setRolagemAutomatica] = useState(true)
 
   useEffect(() => {
     async function carregarResultado(): Promise<void> {
@@ -102,7 +103,7 @@ function ResultadoPage(): React.JSX.Element {
   }
 
   return (
-    <div className="resultado-page">
+    <div className="resultado-page resultado-page--com-player">
       <header className="newscore-header">
         <BotaoVoltar />
         <h1 className="newscore-title font-display">
@@ -139,22 +140,6 @@ function ResultadoPage(): React.JSX.Element {
       <BarraAcordesUnicos
         acordes={acordesUnicos}
         acordeAtivoCifra={audioSync.acordeAtivoCifra}
-      />
-
-      <PlayerAudioResultado
-        status={audioSync.status}
-        isTocando={audioSync.isTocando}
-        isIndisponivel={audioSync.isIndisponivel}
-        mensagemIndisponivel={audioSync.mensagemIndisponivel}
-        tempoAtual={audioSync.tempoAtual}
-        duracao={audioSync.duracao}
-        compassoAtivoNumero={audioSync.compassoAtivoNumero}
-        acordeAtivoCifra={audioSync.acordeAtivoCifra}
-        acordeAtivoNome={audioSync.acordeAtivoNome}
-        onAlternarReproducao={() => {
-          void audioSync.alternarReproducao()
-        }}
-        onBuscarTempo={audioSync.irParaTempo}
       />
 
       <div className="resultado-controles-bar" role="toolbar" aria-label="Controles de visualização">
@@ -197,11 +182,31 @@ function ResultadoPage(): React.JSX.Element {
         exibirLegenda={exibirLegenda}
         compassoAtivoNumero={audioSync.compassoAtivoNumero}
         tempoAtualSegundos={audioSync.tempoAtivo}
+        rolagemAutomatica={rolagemAutomatica}
+        isReproduzindo={audioSync.isTocando}
         onCompassoClick={
           !audioSync.isIndisponivel
             ? (compasso) => audioSync.irParaTempo(compasso.inicio)
             : undefined
         }
+      />
+
+      <PlayerAudioResultado
+        status={audioSync.status}
+        isTocando={audioSync.isTocando}
+        isIndisponivel={audioSync.isIndisponivel}
+        mensagemIndisponivel={audioSync.mensagemIndisponivel}
+        tempoAtual={audioSync.tempoAtual}
+        duracao={audioSync.duracao}
+        compassoAtivoNumero={audioSync.compassoAtivoNumero}
+        acordeAtivoCifra={audioSync.acordeAtivoCifra}
+        acordeAtivoNome={audioSync.acordeAtivoNome}
+        rolagemAutomatica={rolagemAutomatica}
+        onAlternarRolagemAutomatica={() => setRolagemAutomatica((prev) => !prev)}
+        onAlternarReproducao={() => {
+          void audioSync.alternarReproducao()
+        }}
+        onBuscarTempo={audioSync.irParaTempo}
       />
     </div>
   )

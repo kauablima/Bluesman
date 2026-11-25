@@ -243,6 +243,8 @@
   border-left: 2px solid var(--color-cinza-medio);
   border-right: 1px solid var(--color-cinza-escuro-3);
   overflow: visible;
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: 140px;
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease,
