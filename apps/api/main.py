@@ -7,6 +7,19 @@ from models.faixa import router as faixa_router
 
 Base.metadata.create_all(bind=engine)
 
+# Migração segura para SQLite: garante que a coluna 'compassos' existe em 'analises' (RF13)
+def _garantir_migracoes():
+    try:
+        with engine.connect() as conn:
+            res = conn.exec_driver_sql("PRAGMA table_info(analises)").fetchall()
+            colunas = [r[1] for r in res]
+            if colunas and "compassos" not in colunas:
+                conn.exec_driver_sql("ALTER TABLE analises ADD COLUMN compassos TEXT DEFAULT '[]'")
+    except Exception:
+        pass
+
+_garantir_migracoes()
+
 app = FastAPI(title="Bluesman API", version="1.0.0")
 @app.get("/health")
 def read_root():
