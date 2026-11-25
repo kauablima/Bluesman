@@ -8,6 +8,10 @@ import {
   formatarBpm,
   formatarDuracao
 } from '../utils/audioMetadata'
+import {
+  cancelarFaixaTranscricao,
+  filtrarFaixasAtivas
+} from '../utils/cancelarTranscricao'
 import '../assets/dashboard.css'
 import '../assets/upload.css'
 
@@ -26,6 +30,21 @@ function DashboardPage(): React.JSX.Element {
   const [excluindo, setExcluindo] = useState(false)
   const [avisoCifra, setAvisoCifra] = useState<Faixa | null>(null)
   const [erroExcluir, setErroExcluir] = useState('')
+  const [cancelandoProcessamento, setCancelandoProcessamento] = useState(false)
+  const [feedbackCancelamento, setFeedbackCancelamento] = useState('')
+
+  const cancelarProcessamentoFaixa = async (faixa: Faixa): Promise<void> => {
+    if (cancelandoProcessamento) return
+    setCancelandoProcessamento(true)
+    setFeedbackCancelamento('')
+
+    setScores((atuais) => atuais.filter((item) => item.id_faixa !== faixa.id_faixa))
+    setAvisoCifra(null)
+
+    const resultado = await cancelarFaixaTranscricao(faixa.id_faixa)
+    setFeedbackCancelamento(resultado.mensagem)
+    setCancelandoProcessamento(false)
+  }
 
   const excluirFaixa = async (): Promise<void> => {
     if (!paraExcluir) return
@@ -83,12 +102,13 @@ function DashboardPage(): React.JSX.Element {
         })
       )
 
-      setScores(faixasCompletas)
+      const ativas = filtrarFaixasAtivas(faixasCompletas)
+      setScores(ativas)
 
       setAvisoCifra((faixaAtual) => {
         if (!faixaAtual) return null
-        const atualizada = faixasCompletas.find((f) => f.id_faixa === faixaAtual.id_faixa)
-        return atualizada || faixaAtual
+        const atualizada = ativas.find((f) => f.id_faixa === faixaAtual.id_faixa)
+        return atualizada || null
       })
     } catch (error) {
       console.error('Erro ao buscar partituras:', error)
@@ -332,6 +352,24 @@ function DashboardPage(): React.JSX.Element {
                 </p>
                 <p style={{ color: 'var(--color-cinza-claro)', fontSize: '13px' }}>
                   Extraindo tom, BPM e duração. Os dados atualizarão automaticamente assim que prontos.
+                </p>
+                <div style={{ marginTop: '1.25rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-full"
+                    disabled={cancelandoProcessamento}
+                    onClick={() => {
+                      void cancelarProcessamentoFaixa(avisoCifra)
+                    }}
+                  >
+                    {cancelandoProcessamento ? 'Cancelando...' : 'Cancelar transcrição'}
+                  </button>
+                </div>
+              </div>
+            ) : avisoCifra.status === 'cancelado' ? (
+              <div style={{ textAlign: 'center', padding: '1rem 0' }}>
+                <p style={{ color: 'var(--color-cinza-claro)', fontSize: '14px' }}>
+                  {feedbackCancelamento || 'Transcrição cancelada.'}
                 </p>
               </div>
             ) : avisoCifra.status === 'erro' ? (
