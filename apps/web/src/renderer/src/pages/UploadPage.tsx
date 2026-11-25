@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../service/api'
 import { FaixaMetadata, formatarTom, formatarBpm, formatarDuracao } from '../utils/audioMetadata'
+import { cancelarMultiplasTranscricoes } from '../utils/cancelarTranscricao'
 import '../assets/upload.css'
 import { BotaoVoltar } from '../components/BotaoVoltar'
 
@@ -37,9 +38,20 @@ function UploadPage(): React.JSX.Element {
 
   // Estados do RF10 (processamento e metadados)
   const [isProcessing, setIsProcessing] = useState(false)
+  const [isCanceling, setIsCanceling] = useState(false)
   const [faixasResult, setFaixasResult] = useState<FaixaMetadata[]>([])
   const [showResultado, setShowResultado] = useState(false)
   const [concluido, setConcluido] = useState(false)
+
+  const abortControllerRef = useRef<AbortController | null>(null)
+  const canceladoRef = useRef(false)
+  const faixasEmProcessamentoRef = useRef<number[]>([])
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort()
+    }
+  }, [])
 
   function handleFiles(newFiles: FileList | null): void {
     if (!newFiles) return
@@ -81,18 +93,26 @@ function UploadPage(): React.JSX.Element {
     // Apenas seleciona o instrumento, sem iniciar o envio
     setInstrumento(inst)
   }
-  // Polling para acompanhar a análise librosa no backend até o status virar 'processado' ou 'erro'
-  async function pollFaixas(ids: number[]): Promise<FaixaMetadata[]> {
-    const maxTentativas = 20 // Até ~30 segundos (RNF02 estabelece meta de até 5s para <= 50MB)
+  // Faz polling nos metadados das faixas até todas finalizarem ou serem canceladas
+  async function pollFaixas(ids: number[], signal: AbortSignal): Promise<FaixaMetadata[]> {
+    const maxTentativas = 40
     const delay = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms))
-
     let faixasAtuais: FaixaMetadata[] = []
 
     for (let tentativa = 0; tentativa < maxTentativas; tentativa++) {
+      if (signal.aborted || canceladoRef.current) {
+        return faixasAtuais
+      }
+
       await delay(1500)
+
+      if (signal.aborted || canceladoRef.current) {
+        return faixasAtuais
+      }
+
       try {
         const promessas = ids.map((id) =>
-          api.get<FaixaMetadata>(`/faixas/${id}`).then((r) => r.data)
+          api.get<FaixaMetadata>(`/faixas/${id}`, { signal }).then((r) => r.data)
         )
         faixasAtuais = await Promise.all(promessas)
 
@@ -104,18 +124,48 @@ function UploadPage(): React.JSX.Element {
           return faixasAtuais
         }
       } catch (err) {
+        if (signal.aborted || canceladoRef.current) {
+          return faixasAtuais
+        }
         console.error('Erro durante polling de metadados:', err)
       }
     }
     return faixasAtuais
   }
 
+  async function cancelarProcessamento(): Promise<void> {
+    if (isCanceling) return
+
+    setIsCanceling(true)
+    canceladoRef.current = true
+    abortControllerRef.current?.abort()
+
+    const idsParaCancelar = [...faixasEmProcessamentoRef.current]
+    await cancelarMultiplasTranscricoes(idsParaCancelar)
+
+    faixasEmProcessamentoRef.current = []
+    abortControllerRef.current = null
+    setIsSending(false)
+    setIsProcessing(false)
+    setShowModal(false)
+    setProgresso(0)
+    setErro('')
+    setAviso('Transcrição cancelada.')
+    setIsCanceling(false)
+  }
+
   // Ao clicar em Ok: envia os arquivos e dispara o processamento de metadados
   async function confirmar(): Promise<void> {
     if (!instrumento) return
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+    canceladoRef.current = false
+    faixasEmProcessamentoRef.current = []
+
     setIsSending(true)
     setProgresso(0)
     setErro('')
+    setAviso('')
     try {
       const formData = new FormData()
       files.forEach((f) => formData.append('arquivos', f))
@@ -123,6 +173,7 @@ function UploadPage(): React.JSX.Element {
 
       const response = await api.post<FaixaMetadata[]>('/faixas/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        signal: controller.signal,
         onUploadProgress: (progressEvent) => {
           const percent = Math.round(
             (progressEvent.loaded * 100) / (progressEvent.total ?? progressEvent.loaded)
@@ -130,6 +181,8 @@ function UploadPage(): React.JSX.Element {
           setProgresso(percent)
         }
       })
+
+      if (canceladoRef.current || controller.signal.aborted) return
 
       setShowModal(false)
       setIsSending(false)
@@ -140,7 +193,12 @@ function UploadPage(): React.JSX.Element {
         // RNF05: Apresentar indicador de carregamento durante o processamento
         setIsProcessing(true)
         const ids = criadas.map((f) => f.id_faixa)
-        const finalizadas = await pollFaixas(ids)
+        faixasEmProcessamentoRef.current = ids
+
+        const finalizadas = await pollFaixas(ids, controller.signal)
+        if (canceladoRef.current || controller.signal.aborted) return
+
+        faixasEmProcessamentoRef.current = []
         setFaixasResult(finalizadas.length > 0 ? finalizadas : criadas)
         setIsProcessing(false)
         setShowResultado(true)
@@ -148,6 +206,9 @@ function UploadPage(): React.JSX.Element {
         setConcluido(true)
       }
     } catch (e) {
+      if (canceladoRef.current || controller.signal.aborted) {
+        return
+      }
       console.error('Erro ao enviar arquivos:', (e as { response?: { data?: unknown } }).response?.data ?? e)
       const detail = (e as { response?: { data?: { detail?: unknown } } }).response?.data?.detail
       setErro(typeof detail === 'string' ? detail : 'Erro ao enviar os arquivos. Tente novamente.')
@@ -382,6 +443,18 @@ function UploadPage(): React.JSX.Element {
                 }}
               />
               Análise musical em andamento
+            </div>
+            <div style={{ marginTop: '1.5rem' }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-full"
+                disabled={isCanceling}
+                onClick={() => {
+                  void cancelarProcessamento()
+                }}
+              >
+                {isCanceling ? 'Cancelando...' : 'Cancelar transcrição'}
+              </button>
             </div>
           </div>
         </div>
