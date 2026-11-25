@@ -1,0 +1,179 @@
+/* Tela de resultados musicais */
+.resultado-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+.resultado-acordes {
+  margin-top: 40px;
+}
+
+.resultado-acordes h2 {
+  color: var(--color-branco);
+  font-size: 24px;
+  margin-bottom: 24px;
+}
+
+/* Grade responsiva de acordes */
+.resultado-acordes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+/* Cartão individual */
+.resultado-acorde-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  min-height: 175px;
+  padding: 24px 16px;
+
+  background: var(--color-cinza-escuro-2);
+  border: 1px solid var(--color-cinza-escuro-3);
+  border-radius: 12px;
+  text-align: center;
+}
+
+/* Cifra em destaque */
+.resultado-acorde-cifra {
+  color: var(--color-amarelo-principal);
+  font-size: 36px;
+  font-weight: 700;
+}
+
+/* Nome por extenso */
+.resultado-acorde-nome {
+  color: var(--color-branco);
+  font-size: 14px;
+}
+
+/* Intervalo do acorde */
+.resultado-acorde-tempo {
+  color: var(--color-cinza-claro);
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+  .resultado-page {
+    padding: 20px 12px;
+  }
+
+  .resultado-acordes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Metadados musicais */
+.resultado-metadados {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.resultado-meta-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+
+  padding: 24px;
+  min-height: 120px;
+
+  background: var(--color-cinza-escuro-2);
+  border: 1px solid var(--color-cinza-escuro-3);
+  border-radius: 12px;
+}
+
+.resultado-meta-label {
+  color: var(--color-cinza-claro);
+  font-size: 14px;
+}
+
+.resultado-meta-value {
+  color: var(--color-branco);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.resultado-meta-tom .resultado-meta-value {
+  color: var(--color-amarelo-principal);
+}
+
+/* Adaptação para telas menores */
+@media (max-width: 900px) {
+  .resultado-metadados {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Carregamento da análise musical */
+.resultado-carregando {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  gap: 16px;
+  text-align: center;
+}
+
+.resultado-carregando h2 {
+  color: var(--color-branco);
+  font-size: 24px;
+}
+
+.resultado-carregando p {
+  color: var(--color-cinza-claro);
+  font-size: 14px;
+}
+
+/*Acordes representados por diagramas a parte dessa parte*/
+.acordes-lista-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5rem;
+  padding: 2rem 0;
+}
+
+.chord-diagram {
+  color: #ffffff;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.chord-svg {
+  width: 190px;
+  height: auto;
+  display: block;
+}
+
+/* Quando está tocando e o acorde é um dos próximos (2ª tela do protótipo) */
+.chord-diagram--dimmed {
+  opacity: 0.45;
+  transform: scale(0.75);
+}
+
+/* Fallback para acordes fora da tabela */
+.chord-diagram--fallback {
+  width: 190px;
+  height: 260px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 12px;
+}
+
+.chord-fallback-name {
+  font-size: 1.75rem;
+  font-weight: 600;
+}

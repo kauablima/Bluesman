@@ -1,0 +1,203 @@
+/* assets/dashboard.css */
+
+/* As variáveis --color-* agora vêm do :root global (main.css), igual ao MVP */
+
+.dashboard-container {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  background-color: var(--color-preto-fundo);
+  overflow: hidden; /* Trava a rolagem na tela inteira */
+}
+
+/* =========================================
+   SIDEBAR
+   ========================================= */
+.sidebar {
+  width: 260px;
+  background-color: var(--color-preto-fundo);
+  display: flex;
+  flex-direction: column;
+  padding: 2rem 1.5rem;
+  border-right: 1px solid var(--color-cinza-escuro-3);
+}
+
+.sidebar-logo {
+  width: 120px;
+  margin-bottom: 3rem;
+  align-self: flex-start;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 12px 0;
+  background-color: transparent;
+  color: var(--color-amarelo-principal);
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.menu-item:hover {
+  opacity: 0.8;
+}
+
+.menu-icon {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+
+.user-profile {
+  margin-top: auto; /* Empurra pro final da sidebar */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-cinza-escuro-3);
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--color-cinza-escuro-3);
+  object-fit: cover;
+}
+
+.user-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-branco);
+}
+
+/* ÁREA PRINCIPAL */
+.dashboard-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 3rem 4rem;
+  overflow-y: auto; /* Permite rolagem apenas no conteúdo */
+}
+
+.dashboard-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem; /* Dá um respiro entre o título e o botão */
+  margin-bottom: 3rem;
+}
+
+.header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.welcome-title {
+  font-size: 2.2rem;
+  color: var(--color-branco);
+}
+
+.music-count {
+  color: var(--color-cinza-claro);
+  font-size: 14px;
+}
+
+
+
+.btn-add {
+  width: auto;
+  padding: 12px 24px;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+
+.scores-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Usando Grid para alinhar perfeitamente as colunas */
+.score-grid-layout {
+  display: grid;
+  grid-template-columns: 3fr 2fr 1fr 1fr 1fr;
+  align-items: center;
+  padding: 0 1.5rem;
+}
+
+.list-header {
+  color: var(--color-cinza-claro);
+  font-size: 13px;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-cinza-escuro-3);
+  margin-bottom: 0.5rem;
+}
+
+.score-row {
+  border-radius: 12px;
+  padding: 0.8rem 1.5rem;
+  background-color: transparent;
+  transition: background-color 0.2s ease; /* Removido o transform (pulo) no hover */
+  cursor: pointer;
+}
+
+.score-row:hover {
+  background-color: var(--color-cinza-escuro-1);
+}
+
+.score-title-col {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+
+.score-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.score-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-branco);
+}
+
+.score-subtext {
+  font-size: 14px;
+  color: var(--color-cinza-claro);
+}
+
+/* Lista: ARQUIVO, INSTRUMENTO, FORMATO, STATUS, DATA */
+.score-grid-layout.faixa-cols {
+  grid-template-columns: 3fr 2fr 1fr 1fr 1fr 90px;
+}
+
+/* =========================================
+   LAYOUT DA TELA DE UPLOAD (igual ao NewScore do MVP)
+   ========================================= */
+.newscore-container {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  background-color: var(--color-preto-fundo);
+  overflow: hidden;
+}
+
+.newscore-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 3rem 4rem;
+  overflow-y: auto;
+}
