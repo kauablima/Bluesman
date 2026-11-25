@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import './BotaoVoltar.css'
 
 interface BotaoVoltarProps {
   rotaPadrao?: string
