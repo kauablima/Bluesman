@@ -8,7 +8,10 @@ import {
   formatarBpm,
   formatarDuracao
 } from '../utils/audioMetadata'
-import { cancelarFaixaTranscricao } from '../utils/cancelarTranscricao'
+import {
+  cancelarFaixaTranscricao,
+  filtrarFaixasAtivas
+} from '../utils/cancelarTranscricao'
 import '../assets/dashboard.css'
 import '../assets/upload.css'
 
@@ -35,15 +38,10 @@ function DashboardPage(): React.JSX.Element {
     setCancelandoProcessamento(true)
     setFeedbackCancelamento('')
 
+    setScores((atuais) => atuais.filter((item) => item.id_faixa !== faixa.id_faixa))
+    setAvisoCifra(null)
+
     const resultado = await cancelarFaixaTranscricao(faixa.id_faixa)
-    setScores((atuais) =>
-      atuais.map((item) =>
-        item.id_faixa === faixa.id_faixa ? { ...item, status: 'cancelado' } : item
-      )
-    )
-    setAvisoCifra((atual) =>
-      atual && atual.id_faixa === faixa.id_faixa ? { ...atual, status: 'cancelado' } : atual
-    )
     setFeedbackCancelamento(resultado.mensagem)
     setCancelandoProcessamento(false)
   }
@@ -104,12 +102,13 @@ function DashboardPage(): React.JSX.Element {
         })
       )
 
-      setScores(faixasCompletas)
+      const ativas = filtrarFaixasAtivas(faixasCompletas)
+      setScores(ativas)
 
       setAvisoCifra((faixaAtual) => {
         if (!faixaAtual) return null
-        const atualizada = faixasCompletas.find((f) => f.id_faixa === faixaAtual.id_faixa)
-        return atualizada || faixaAtual
+        const atualizada = ativas.find((f) => f.id_faixa === faixaAtual.id_faixa)
+        return atualizada || null
       })
     } catch (error) {
       console.error('Erro ao buscar partituras:', error)
