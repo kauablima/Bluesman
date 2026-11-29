@@ -23,7 +23,7 @@
 
 .barra-acordes-titulo {
   color: var(--color-branco);
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   margin: 0;
 }
@@ -32,7 +32,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: 12px;
+  gap: 14px;
 }
 
 .barra-acorde-card {
@@ -40,12 +40,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  width: 104px;
-  padding: 10px 8px 8px;
+  gap: 6px;
+  width: 134px;
+  padding: 12px 10px 10px;
   background: var(--color-cinza-escuro-2);
   border: 1px solid var(--color-cinza-escuro-3);
-  border-radius: 10px;
+  border-radius: 12px;
   text-align: center;
   transition:
     border-color 0.2s ease,
@@ -70,24 +70,25 @@
 }
 
 .barra-acorde-diagrama .chord-svg {
-  width: 78px;
+  width: 106px;
   height: auto;
 }
 
 .barra-acorde-diagrama .chord-diagram--fallback {
-  width: 78px;
-  height: 112px;
+  width: 106px;
+  height: 146px;
   border-radius: 8px;
 }
 
 .barra-acorde-diagrama .chord-fallback-name {
-  font-size: 1.05rem;
+  font-size: 1.35rem;
 }
 
 .barra-acorde-legenda {
-  color: var(--color-cinza-claro);
-  font-size: 11px;
-  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
@@ -217,7 +218,7 @@
 .grade-compassos-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  row-gap: 18px;
+  row-gap: 20px;
   column-gap: 0;
   overflow: visible;
 }
@@ -235,8 +236,8 @@
   flex-direction: column;
   justify-content: space-between;
   width: 100%;
-  min-height: 132px;
-  padding: 14px 14px 16px;
+  min-height: 158px;
+  padding: 16px 16px 20px;
   background: var(--color-cinza-escuro-2);
   border-top: 1px solid var(--color-cinza-escuro-3);
   border-bottom: 1px solid var(--color-cinza-escuro-3);
@@ -252,7 +253,7 @@
 }
 
 .compasso-cell--com-diagrama {
-  min-height: 220px;
+  min-height: 274px;
 }
 
 /* Cantos suaves no início e fim de cada linha (4 compassos por linha) */
@@ -299,13 +300,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
   border-radius: 6px;
   background: var(--color-cinza-escuro-1);
   color: var(--color-cinza-claro);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 
@@ -316,7 +317,7 @@
 
 .compasso-tempo {
   color: var(--color-cinza-claro);
-  font-size: 11px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -375,65 +376,69 @@
 
 .compasso-acorde-cifra {
   color: var(--color-amarelo-principal);
-  font-size: 32px;
+  font-size: clamp(36px, 3vw, 44px);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.08;
   letter-spacing: -0.02em;
 }
 
 .compasso-cell--multiplo .compasso-acorde-cifra {
-  font-size: 23px;
+  font-size: clamp(26px, 2.2vw, 32px);
 }
 
 .compasso-acorde-nome {
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 12.5px;
-  font-weight: 400;
-  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-/* Diagrama inline pequeno acima de cada cifra (ativado por "Exibir dicas") */
+.compasso-cell--multiplo .compasso-acorde-nome {
+  font-size: 13.5px;
+}
+
+/* Diagrama inline acima de cada cifra (ativado por "Exibir dicas") */
 .compasso-diagrama-inline {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 .compasso-diagrama-inline .chord-svg {
-  width: 74px;
+  width: 102px;
   height: auto;
 }
 
 .compasso-diagrama-inline .chord-diagram--fallback {
-  width: 74px;
-  height: 100px;
+  width: 102px;
+  height: 138px;
   border-radius: 8px;
 }
 
 .compasso-diagrama-inline .chord-fallback-name {
-  font-size: 0.95rem;
+  font-size: 1.25rem;
 }
 
 .compasso-cell--multiplo .compasso-diagrama-inline .chord-svg {
-  width: 60px;
+  width: 78px;
 }
 
 .compasso-cell--multiplo .compasso-diagrama-inline .chord-diagram--fallback {
-  width: 60px;
-  height: 84px;
+  width: 78px;
+  height: 106px;
 }
 
 /* Popover/Tooltip sob demanda (hover ou clique no modo padrão) */
 .compasso-diagrama-popover {
   position: absolute;
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 12px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 40;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 10px 12px 8px;
+  gap: 6px;
+  padding: 14px 16px 12px;
   background: #141414;
   border: 1px solid rgba(255, 222, 33, 0.6);
   border-radius: 12px;
@@ -454,23 +459,24 @@
 }
 
 .compasso-diagrama-popover .chord-svg {
-  width: 96px;
+  width: 128px;
   height: auto;
 }
 
 .compasso-diagrama-popover .chord-diagram--fallback {
-  width: 96px;
-  height: 130px;
+  width: 128px;
+  height: 170px;
   border-radius: 8px;
 }
 
 .compasso-diagrama-popover .chord-fallback-name {
-  font-size: 1.15rem;
+  font-size: 1.45rem;
 }
 
 .compasso-popover-legenda {
-  color: var(--color-cinza-claro);
-  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -505,7 +511,7 @@
 }
 
 /* Responsividade */
-@media (max-width: 960px) {
+@media (max-width: 1060px) {
   .grade-compassos-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -535,6 +541,10 @@
 
 @media (max-width: 560px) {
   .barra-acorde-card {
+    width: 116px;
+  }
+
+  .barra-acorde-diagrama .chord-svg {
     width: 92px;
   }
 
