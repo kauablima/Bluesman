@@ -400,31 +400,49 @@
 
 /* Diagrama inline acima de cada cifra (ativado por "Exibir dicas") */
 .compasso-diagrama-inline {
+  width: 100%;
+  display: flex;
+  justify-content: center;
   margin-bottom: 6px;
 }
 
 .compasso-diagrama-inline .chord-svg {
-  width: 102px;
+  width: min(96px, 100%);
+  max-width: 100%;
   height: auto;
 }
 
 .compasso-diagrama-inline .chord-diagram--fallback {
-  width: 102px;
-  height: 138px;
+  width: min(96px, 100%);
+  max-width: 100%;
+  height: 128px;
   border-radius: 8px;
 }
 
 .compasso-diagrama-inline .chord-fallback-name {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
+}
+
+/* Evita sobreposição quando há múltiplos acordes com diagramas inline em telas menores */
+.compasso-cell--com-diagrama.compasso-cell--multiplo .compasso-acordes-lista {
+  flex-wrap: wrap;
+  gap: 12px 10px;
+}
+
+.compasso-cell--com-diagrama.compasso-cell--multiplo .compasso-acorde-wrapper {
+  flex: 1 1 92px;
+  min-width: 88px;
+  border-left: none;
+  padding-left: 0;
 }
 
 .compasso-cell--multiplo .compasso-diagrama-inline .chord-svg {
-  width: 78px;
+  width: min(74px, 100%);
 }
 
 .compasso-cell--multiplo .compasso-diagrama-inline .chord-diagram--fallback {
-  width: 78px;
-  height: 106px;
+  width: min(74px, 100%);
+  height: 102px;
 }
 
 /* Popover/Tooltip sob demanda (hover ou clique no modo padrão) */
@@ -511,7 +529,7 @@
 }
 
 /* Responsividade */
-@media (max-width: 1060px) {
+@media (max-width: 1180px) {
   .grade-compassos-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
