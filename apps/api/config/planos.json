@@ -4,13 +4,13 @@
     {
       "codigo": "gratuito",
       "nome": "Gratuito",
-      "limite_mensal": 5,
+      "limite_mensal": 6,
       "ativo": true
     },
     {
       "codigo": "pro",
       "nome": "Pro",
-      "limite_mensal": 50,
+      "limite_mensal": 20,
       "ativo": true
     }
   ]
