@@ -4,8 +4,16 @@ import bcrypt
 
 from database.models import Usuario
 from depedencies import get_db, get_current_user
-from schemas.userSchema import LoginRequest, RegisterRequest, UsuarioResponse, TokenResponse, PerfilUpdateRequest
+from schemas.userSchema import (
+    ConsumoUsuarioResponse,
+    LoginRequest,
+    PerfilUpdateRequest,
+    RegisterRequest,
+    TokenResponse,
+    UsuarioResponse,
+)
 from core.security import verificar_senha, criar_access_token
+from service.creditos import obter_plano_padrao_codigo, obter_resumo_consumo
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
 
@@ -43,13 +51,15 @@ def register(dados: RegisterRequest, db: Session = Depends(get_db)):
     # 2. Gera o hash da senha
     senha_hash = bcrypt.hashpw(dados.senha.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
-    # 3. Cria e salva o novo usuário
+    # 3. Cria e salva o novo usuário com o plano padrão configurado
+    plano_padrao = obter_plano_padrao_codigo(db)
     novo_usuario = Usuario(
         nome=dados.nome,
         email=dados.email,
         senha_hash=senha_hash,
         instrumento_principal=dados.instrumento_principal,
         nivel_maestria=dados.nivel_maestria,
+        plano_codigo=plano_padrao,
     )
     db.add(novo_usuario)
     db.commit()
@@ -67,6 +77,15 @@ def register(dados: RegisterRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UsuarioResponse)
 def get_perfil(usuario_atual: Usuario = Depends(get_current_user)):
     return usuario_atual
+
+
+@router.get("/me/consumo", response_model=ConsumoUsuarioResponse)
+def get_consumo_usuario(
+    usuario_atual: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Retorna o plano atual, créditos usados, limite mensal, restantes e data de renovação."""
+    return obter_resumo_consumo(db, usuario_atual)
 
 @router.put("/me", response_model=UsuarioResponse)
 def atualizar_perfil(

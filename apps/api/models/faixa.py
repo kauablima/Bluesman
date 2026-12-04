@@ -4,14 +4,20 @@ import uuid
 from pathlib import Path
 from typing import List
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session, joinedload
 
 from database.models import Usuario, Faixa, Analise
 from depedencies import get_db, get_current_user
 from schemas.faixaSchema import FaixaResponse, AnaliseResponse
 from service.audio_analysis import analisar_audio
+from service.creditos import (
+    CreditosInsuficientesError,
+    obter_lock_usuario,
+    registrar_consumo_conclusao,
+    validar_creditos_para_envio,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,13 +43,19 @@ def _processar_metadados(id_faixa: int, caminho: str, db_factory) -> None:
     db: Session = next(factory_res) if hasattr(factory_res, "__next__") else factory_res
     try:
         faixa = db.query(Faixa).filter(Faixa.id_faixa == id_faixa).first()
-        if not faixa:
+        if not faixa or faixa.status == "cancelado":
             return
 
         faixa.status = "processando"
         db.commit()
 
         resultado = analisar_audio(caminho)
+
+        # Recarrega estado atual para garantir que não foi cancelada ou removida durante a análise
+        db.expire_all()
+        faixa = db.query(Faixa).filter(Faixa.id_faixa == id_faixa).first()
+        if not faixa or faixa.status == "cancelado":
+            return
 
         faixa.tom              = resultado["tom"]
         faixa.bpm              = resultado["bpm"]
@@ -64,6 +76,7 @@ def _processar_metadados(id_faixa: int, caminho: str, db_factory) -> None:
         if "compassos" in resultado and hasattr(Analise, "compassos"):
             analise.compassos    = json.dumps(resultado["compassos"] or [])
 
+        registrar_consumo_conclusao(db, faixa)
         db.commit()
 
     except Exception as exc:
@@ -71,7 +84,7 @@ def _processar_metadados(id_faixa: int, caminho: str, db_factory) -> None:
         try:
             db.rollback()
             faixa_erro = db.query(Faixa).filter(Faixa.id_faixa == id_faixa).first()
-            if faixa_erro:
+            if faixa_erro and faixa_erro.status != "cancelado":
                 faixa_erro.status = "erro"
                 db.commit()
         except Exception:
@@ -135,6 +148,7 @@ def listar_faixas(
 
 @router.post("/upload", response_model=List[FaixaResponse], status_code=201)
 async def enviar_faixas(
+    request: Request,
     background_tasks: BackgroundTasks,
     arquivos: List[UploadFile] = File(...),
     instrumento: str = Form(...),
@@ -188,40 +202,79 @@ async def enviar_faixas(
         conteudos.append((nome_original, formato, conteudo))
 
 
-    pasta = UPLOAD_DIR / str(usuario_atual.id_usuario)
-    pasta.mkdir(parents=True, exist_ok=True)
+    with obter_lock_usuario(usuario_atual.id_usuario):
+        try:
+            resumo_consumo = validar_creditos_para_envio(db, usuario_atual, len(conteudos))
+        except CreditosInsuficientesError as exc:
+            return JSONResponse(status_code=exc.status_code, content=exc.to_payload())
 
-    criadas = []
-    for nome_original, formato, conteudo in conteudos:
-        caminho = pasta / f"{uuid.uuid4().hex}_{nome_original}"
-        caminho.write_bytes(conteudo)
+        pasta = UPLOAD_DIR / str(usuario_atual.id_usuario)
+        pasta.mkdir(parents=True, exist_ok=True)
 
-        faixa = Faixa(
-            id_usuario=usuario_atual.id_usuario,
-            nome_arquivo=nome_original,
-            caminho_arquivo=str(caminho),
-            instrumento=INSTRUMENTOS[instrumento],
-            formato=formato,
-            status="enviado",
-        )
-        db.add(faixa)
-        criadas.append(faixa)
+        criadas = []
+        for nome_original, formato, conteudo in conteudos:
+            caminho = pasta / f"{uuid.uuid4().hex}_{nome_original}"
+            caminho.write_bytes(conteudo)
 
+            faixa = Faixa(
+                id_usuario=usuario_atual.id_usuario,
+                nome_arquivo=nome_original,
+                caminho_arquivo=str(caminho),
+                instrumento=INSTRUMENTOS[instrumento],
+                formato=formato,
+                status="enviado",
+                competencia_referencia=resumo_consumo["competencia"],
+            )
+            db.add(faixa)
+            criadas.append(faixa)
 
-    db.commit()
-    for faixa in criadas:
-        db.refresh(faixa)
+        db.commit()
+        for faixa in criadas:
+            db.refresh(faixa)
 
     # Dispara análise librosa em background para cada faixa salva
+    db_factory = request.app.dependency_overrides.get(get_db, get_db)
     for faixa in criadas:
         background_tasks.add_task(
             _processar_metadados,
             faixa.id_faixa,
             faixa.caminho_arquivo,
-            get_db,
+            db_factory,
         )
 
     return criadas
+
+
+@router.post("/{id_faixa}/cancelar")
+def cancelar_faixa(
+    id_faixa: int,
+    usuario_atual: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Cancela uma transcrição ainda não concluída sem consumir créditos (RF19/RF20)."""
+    faixa = (
+        db.query(Faixa)
+        .filter(Faixa.id_faixa == id_faixa, Faixa.id_usuario == usuario_atual.id_usuario)
+        .first()
+    )
+    if not faixa:
+        raise HTTPException(status_code=404, detail="Faixa não encontrada.")
+
+    if faixa.status == "processado":
+        raise HTTPException(
+            status_code=409,
+            detail="Transcrição já concluída não pode ser cancelada.",
+        )
+
+    if faixa.status in ("enviado", "processando"):
+        faixa.status = "cancelado"
+        db.commit()
+
+    return {
+        "id_faixa": faixa.id_faixa,
+        "status": faixa.status,
+        "detail": "Transcrição cancelada.",
+    }
 
 
 @router.delete("/{id_faixa}", status_code=204)
