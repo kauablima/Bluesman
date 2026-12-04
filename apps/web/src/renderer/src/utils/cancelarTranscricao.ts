@@ -1,4 +1,5 @@
-import { api } from '../service/api'
+// Utiliza o padrão GoF Facade (`ApiFacade` de `service/api.ts`) para centralizar chamadas à API.
+import { ApiFacade } from '../service/api'
 
 export interface ResultadoCancelamento {
   ok: boolean
@@ -56,14 +57,14 @@ export async function cancelarFaixaTranscricao(
   let canceladoNoServidor = false
 
   try {
-    await api.post(`/faixas/${idFaixa}/cancelar`, undefined, { signal })
+    await ApiFacade.cancelarFaixa(idFaixa, { signal })
     canceladoNoServidor = true
   } catch {
     // Endpoint opcional de cancelamento pode não existir; segue para remoção segura
   }
 
   try {
-    await api.delete(`/faixas/${idFaixa}`, { signal })
+    await ApiFacade.excluirFaixa(idFaixa, { signal })
     return {
       ok: true,
       canceladoNoServidor: true,

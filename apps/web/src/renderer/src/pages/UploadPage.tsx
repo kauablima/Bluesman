@@ -1,7 +1,8 @@
+// Utiliza o padrão GoF Facade (`ApiFacade` de `service/api.ts`) para centralizar chamadas à API.
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Loader2, RotateCcw, Upload } from 'lucide-react'
-import { api } from '../service/api'
+import { ApiFacade } from '../service/api'
 import { FaixaMetadata, formatarTom, formatarBpm, formatarDuracao } from '../utils/audioMetadata'
 import { cancelarMultiplasTranscricoes } from '../utils/cancelarTranscricao'
 import '../assets/upload.css'
@@ -83,8 +84,7 @@ function UploadPage(): React.JSX.Element {
 
   async function carregarContagemTranscricoes(signal?: AbortSignal): Promise<void> {
     try {
-      const resposta = await api.get<unknown>('/faixas', { signal })
-      const dados = resposta.data
+      const dados = await ApiFacade.listarFaixas<unknown>({ signal })
 
       if (Array.isArray(dados)) {
         setTotalTranscricoes(dados.length)
@@ -224,7 +224,7 @@ function UploadPage(): React.JSX.Element {
 
       try {
         const promessas = ids.map((id) =>
-          api.get<FaixaMetadata>(`/faixas/${id}`, { signal }).then((r) => r.data)
+          ApiFacade.detalharFaixa<FaixaMetadata>(id, { signal })
         )
         faixasAtuais = await Promise.all(promessas)
 
@@ -298,8 +298,7 @@ function UploadPage(): React.JSX.Element {
       files.forEach((f) => formData.append('arquivos', f))
       formData.append('instrumento', instrumento.valor)
 
-      const response = await api.post<FaixaMetadata[]>('/faixas/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      const criadas = await ApiFacade.enviarAudio<FaixaMetadata[]>(formData, {
         signal: controller.signal,
         onUploadProgress: (progressEvent) => {
           const percent = Math.round(
@@ -330,7 +329,6 @@ function UploadPage(): React.JSX.Element {
       setStatusEnvio('ocioso')
       setProgresso(0)
 
-      const criadas = response.data
       setTotalTranscricoes((prev) =>
         prev === null ? (criadas?.length ?? files.length) : prev + (criadas?.length ?? files.length)
       )

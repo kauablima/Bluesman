@@ -1,6 +1,7 @@
+// Utiliza o padrão GoF Facade (`ApiFacade` de `service/api.ts`) para centralizar chamadas à API.
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { api } from '../service/api';
+import { ApiFacade } from '../service/api';
 import logo from '../assets/logo.png';
 import '../assets/dashboard.css';
 import { ProfileModal } from '../modal/ProfileModal';
@@ -22,12 +23,12 @@ export const ProfileScreen: React.FC = () => {
 
   const recarregarPerfil = async () => {
     try {
-      const [userRes, faixasRes] = await Promise.all([
-        api.get('/auth/me'),
-        api.get('/faixas')
+      const [user, faixas] = await Promise.all([
+        ApiFacade.obterPerfil<UserProfile>(),
+        ApiFacade.listarFaixas<unknown[]>()
       ]);
-      setProfile(userRes.data);
-      setFaixasCount(faixasRes.data.length);
+      setProfile(user);
+      setFaixasCount(faixas.length);
     } catch (error) {
       console.error('Erro ao buscar dados do perfil:', error);
     }
