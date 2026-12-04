@@ -196,3 +196,91 @@
   font-size: 14px;
   text-align: center;
 }
+
+/* =========================================
+   Refinamento do botão de envio (Sprint 5)
+   Estados: desabilitado, enviando, sucesso, erro
+   ========================================= */
+
+.up-send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
+}
+
+.up-send-btn:disabled,
+.up-send-btn--desabilitado {
+  background-color: var(--color-cinza-escuro-2) !important;
+  color: var(--color-cinza-claro) !important;
+  border: 1px solid var(--color-cinza-escuro-3) !important;
+  opacity: 0.72;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.up-send-btn--enviando,
+.up-send-btn--enviando:disabled {
+  background-color: rgba(255, 222, 33, 0.16) !important;
+  color: var(--color-amarelo-principal) !important;
+  border: 1px solid var(--color-amarelo-principal) !important;
+  opacity: 1;
+  cursor: progress;
+}
+
+.up-send-btn--sucesso,
+.up-send-btn--sucesso:disabled {
+  background-color: rgba(46, 204, 113, 0.18) !important;
+  color: #2ecc71 !important;
+  border: 1px solid #2ecc71 !important;
+  opacity: 1;
+  cursor: default;
+}
+
+.up-send-btn--erro {
+  background-color: rgba(255, 107, 107, 0.16) !important;
+  color: #ff6b6b !important;
+  border: 1px solid #ff6b6b !important;
+}
+
+.up-send-btn--erro:hover:not(:disabled) {
+  background-color: rgba(255, 107, 107, 0.26) !important;
+  box-shadow: 0 6px 20px rgba(255, 107, 107, 0.2);
+}
+
+.up-send-spinner {
+  animation: rf10-spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+.up-send-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 1rem;
+  line-height: 1.4;
+}
+
+.up-send-feedback--erro {
+  background-color: rgba(255, 107, 107, 0.12);
+  border: 1px solid rgba(255, 107, 107, 0.35);
+  color: #ff8080;
+}
+
+.up-send-feedback--sucesso {
+  background-color: rgba(46, 204, 113, 0.12);
+  border: 1px solid rgba(46, 204, 113, 0.35);
+  color: #2ecc71;
+}

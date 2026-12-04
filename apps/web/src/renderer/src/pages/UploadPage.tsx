@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AlertCircle, CheckCircle2, Loader2, RotateCcw, Upload } from 'lucide-react'
 import { api } from '../service/api'
 import { FaixaMetadata, formatarTom, formatarBpm, formatarDuracao } from '../utils/audioMetadata'
 import { cancelarMultiplasTranscricoes } from '../utils/cancelarTranscricao'
 import '../assets/upload.css'
 import { BotaoVoltar } from '../components/BotaoVoltar'
+
+type StatusEnvio = 'ocioso' | 'enviando' | 'sucesso' | 'erro'
 
 const INSTRUMENTOS = [
   {
@@ -34,6 +37,7 @@ function UploadPage(): React.JSX.Element {
   const [instrumento, setInstrumento] = useState<(typeof INSTRUMENTOS)[number] | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  const [statusEnvio, setStatusEnvio] = useState<StatusEnvio>('ocioso')
   const [progresso, setProgresso] = useState(0)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
@@ -52,7 +56,10 @@ function UploadPage(): React.JSX.Element {
 
   const abortControllerRef = useRef<AbortController | null>(null)
   const canceladoRef = useRef(false)
+  const enviandoRef = useRef(false)
   const faixasEmProcessamentoRef = useRef<number[]>([])
+
+  const podeEnviar = files.length > 0 && Boolean(instrumento)
 
   const transcricoesUsadas = totalTranscricoes ?? 0
   const transcricoesRestantes =
@@ -113,6 +120,8 @@ function UploadPage(): React.JSX.Element {
 
     return () => {
       controller.abort()
+      canceladoRef.current = true
+      enviandoRef.current = false
       abortControllerRef.current?.abort()
     }
   }, [])
@@ -249,7 +258,9 @@ function UploadPage(): React.JSX.Element {
 
     faixasEmProcessamentoRef.current = []
     abortControllerRef.current = null
+    enviandoRef.current = false
     setIsSending(false)
+    setStatusEnvio('ocioso')
     setIsProcessing(false)
     setShowModal(false)
     setProgresso(0)
@@ -258,9 +269,9 @@ function UploadPage(): React.JSX.Element {
     setIsCanceling(false)
   }
 
-  // Ao clicar em Ok: envia os arquivos e dispara o processamento de metadados
+  // Ao clicar em Enviar: envia os arquivos com bloqueio de clique duplo e feedback claro de estado
   async function confirmar(): Promise<void> {
-    if (!instrumento) return
+    if (!podeEnviar || !instrumento || enviandoRef.current || isSending) return
 
     if (limiteAtingido || excedeLimiteComSelecao) {
       const restantes = transcricoesRestantes ?? 0
@@ -271,12 +282,14 @@ function UploadPage(): React.JSX.Element {
       return
     }
 
+    enviandoRef.current = true
     const controller = new AbortController()
     abortControllerRef.current = controller
     canceladoRef.current = false
     faixasEmProcessamentoRef.current = []
 
     setIsSending(true)
+    setStatusEnvio('enviando')
     setProgresso(0)
     setErro('')
     setAviso('')
@@ -296,10 +309,25 @@ function UploadPage(): React.JSX.Element {
         }
       })
 
-      if (canceladoRef.current || controller.signal.aborted) return
+      if (canceladoRef.current || controller.signal.aborted) {
+        enviandoRef.current = false
+        return
+      }
 
+      // Exibe feedback visual claro de envio concluído antes de avançar para o processamento
+      setProgresso(100)
+      setStatusEnvio('sucesso')
+      await new Promise((resolve) => setTimeout(resolve, 650))
+
+      if (canceladoRef.current || controller.signal.aborted) {
+        enviandoRef.current = false
+        return
+      }
+
+      enviandoRef.current = false
       setShowModal(false)
       setIsSending(false)
+      setStatusEnvio('ocioso')
       setProgresso(0)
 
       const criadas = response.data
@@ -324,6 +352,7 @@ function UploadPage(): React.JSX.Element {
         setConcluido(true)
       }
     } catch (e) {
+      enviandoRef.current = false
       if (canceladoRef.current || controller.signal.aborted) {
         return
       }
@@ -348,6 +377,7 @@ function UploadPage(): React.JSX.Element {
       }
 
       setIsSending(false)
+      setStatusEnvio('erro')
       setIsProcessing(false)
       setProgresso(0)
     }
@@ -469,21 +499,21 @@ function UploadPage(): React.JSX.Element {
               </div>
             ))}
           </div>
-
-          {(files.length === 0 || !instrumento) && (
+          {!podeEnviar && (
             <p className="up-form-hint" role="status">
               {files.length === 0 && 'Adicione pelo menos um arquivo MP3 ou WAV. '}
               {!instrumento && 'Selecione o instrumento Violão.'}
             </p>
           )}
-
           <button
             type="button"
-            className="btn btn-primary up-continue"
-            disabled={files.length === 0 || !instrumento}
+            className={`btn btn-primary up-continue up-send-btn ${!podeEnviar || isSending || isProcessing ? 'up-send-btn--desabilitado' : ''}`}
+            disabled={!podeEnviar || isSending || isProcessing}
+            aria-disabled={!podeEnviar || isSending || isProcessing}
             onClick={abrirConfirmacao}
           >
-            Iniciar transcrição
+            <Upload size={16} aria-hidden="true" />
+            <span>Iniciar transcrição</span>
           </button>
         </div>
       )}
@@ -527,8 +557,8 @@ function UploadPage(): React.JSX.Element {
                 </div>
               ))}
             </div>
-            {isSending && (
-              <div className="up-progress-wrapper">
+            {statusEnvio === 'enviando' && (
+              <div className="up-progress-wrapper" role="status" aria-live="polite">
                 <div className="up-progress-track">
                   <div
                     className="up-progress-bar"
@@ -540,15 +570,27 @@ function UploadPage(): React.JSX.Element {
                 </p>
               </div>
             )}
-            {erro && <p className="up-modal-erro">{erro}</p>}
+            {statusEnvio === 'sucesso' && (
+              <div className="up-send-feedback up-send-feedback--sucesso" role="status">
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>Envio concluído! Iniciando análise musical...</span>
+              </div>
+            )}
+            {statusEnvio === 'erro' && erro && (
+              <div className="up-send-feedback up-send-feedback--erro" role="alert">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{erro}</span>
+              </div>
+            )}
 
             {/* Permite voltar à seleção sem perder arquivos ou instrumento */}
             <button
               type="button"
               className="btn btn-ghost btn-full up-modal-voltar-btn"
-              disabled={isSending}
+              disabled={isSending || statusEnvio === 'sucesso'}
               onClick={() => {
                 setShowModal(false)
+                setStatusEnvio('ocioso')
                 setErro('')
               }}
             >
@@ -556,11 +598,50 @@ function UploadPage(): React.JSX.Element {
             </button>
             <button
               type="button"
-              className="btn btn-primary btn-full"
-              disabled={isSending || limiteAtingido || excedeLimiteComSelecao}
-              onClick={confirmar}
+              className={`btn btn-primary btn-full up-send-btn ${
+                !podeEnviar
+                  ? 'up-send-btn--desabilitado'
+                  : statusEnvio === 'enviando'
+                    ? 'up-send-btn--enviando'
+                    : statusEnvio === 'sucesso'
+                      ? 'up-send-btn--sucesso'
+                      : statusEnvio === 'erro'
+                        ? 'up-send-btn--erro'
+                        : ''
+              }`}
+              disabled={
+                !podeEnviar ||
+                isSending ||
+                statusEnvio === 'sucesso' ||
+                limiteAtingido ||
+                excedeLimiteComSelecao
+              }
+              aria-busy={statusEnvio === 'enviando'}
+              onClick={() => {
+                void confirmar()
+              }}
             >
-              {isSending ? 'Enviando...' : 'Ok'}
+              {statusEnvio === 'enviando' ? (
+                <>
+                  <Loader2 size={16} className="up-send-spinner" aria-hidden="true" />
+                  <span>Enviando... {progresso > 0 ? `${progresso}%` : ''}</span>
+                </>
+              ) : statusEnvio === 'sucesso' ? (
+                <>
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>Envio concluído!</span>
+                </>
+              ) : statusEnvio === 'erro' ? (
+                <>
+                  <RotateCcw size={16} aria-hidden="true" />
+                  <span>Tentar novamente</span>
+                </>
+              ) : (
+                <>
+                  <Upload size={16} aria-hidden="true" />
+                  <span>{files.length > 1 ? 'Enviar arquivos' : 'Enviar arquivo'}</span>
+                </>
+              )}
             </button>
           </div>
         </div>
