@@ -1,7 +1,13 @@
-"""Serviço de extração de metadados de áudio via librosa"""
+"""Serviço de extração de metadados de áudio via librosa.
+
+Padrão de projeto aplicado: Strategy (Comportamental) na detecção de tom —
+interface ``PerfilTom``, estratégias concretas ``PerfilKK``, ``PerfilTemperley``
+e ``PerfilMedia``, e contexto ``AnalisadorTom``.
+"""
 from __future__ import annotations
 
 import logging
+from abc import ABC, abstractmethod
 from itertools import groupby
 from pathlib import Path
 
@@ -66,16 +72,87 @@ PERFIS_TOM = {
 LIMIAR_CONFIANCA_TOM = 0.02
 
 
+class PerfilTom(ABC):
+    """Interface (Strategy) para cálculo das correlações nos 24 tons."""
+
+    @abstractmethod
+    def correlacoes(self, classes: np.ndarray) -> dict[tuple[int, str], float]:
+        """Retorna ``{(tonica_idx, modo): correlacao}`` para os 24 tons."""
+
+
+class _PerfilPesos(PerfilTom):
+    """Base interna para perfis definidos por tabelas de pesos maior/menor."""
+
+    _pesos: dict[str, list[float]]
+
+    def correlacoes(self, classes: np.ndarray) -> dict[tuple[int, str], float]:
+        return {
+            (t, modo): np.corrcoef(classes, np.roll(pesos, t))[0, 1]
+            for modo, pesos in self._pesos.items()
+            for t in range(12)
+        }
+
+
+class PerfilKK(_PerfilPesos):
+    """Estratégia concreta: perfil Krumhansl-Kessler (1982)."""
+
+    _pesos = PERFIS_TOM["kk"]
+
+
+class PerfilTemperley(_PerfilPesos):
+    """Estratégia concreta: perfil Temperley (1999)."""
+
+    _pesos = PERFIS_TOM["temperley"]
+
+
+class PerfilMedia(PerfilTom):
+    """Estratégia concreta: média das correlações KK e Temperley."""
+
+    def __init__(
+        self,
+        kk: PerfilTom | None = None,
+        temperley: PerfilTom | None = None,
+    ) -> None:
+        self._kk = kk or PerfilKK()
+        self._temperley = temperley or PerfilTemperley()
+
+    def correlacoes(self, classes: np.ndarray) -> dict[tuple[int, str], float]:
+        kk = self._kk.correlacoes(classes)
+        te = self._temperley.correlacoes(classes)
+        return {k: (kk[k] + te[k]) / 2 for k in kk}
+
+
+ESTRATEGIAS_TOM: dict[str, PerfilTom] = {
+    "kk": PerfilKK(),
+    "temperley": PerfilTemperley(),
+    "media": PerfilMedia(),
+}
+
+
 def correlacoes_tom(classes: np.ndarray, perfil: str) -> dict[tuple[int, str], float]:
     """Correlação das 12 classes de altura com o perfil rodado para cada um dos 24 tons (tônica, modo)."""
-    return {
-        (t, modo): np.corrcoef(classes, np.roll(pesos, t))[0, 1]
-        for modo, pesos in PERFIS_TOM[perfil].items() for t in range(12)
-    }
+    return ESTRATEGIAS_TOM[perfil].correlacoes(classes)
 
 
 def relativo(t: int, modo: str) -> tuple[int, str]:
     return ((t + 9) % 12, "menor") if modo == "maior" else ((t + 3) % 12, "maior")
+
+
+class AnalisadorTom:
+    """Contexto do padrão Strategy: executa a detecção de tom usando um ``PerfilTom``."""
+
+    def __init__(self, perfil: PerfilTom) -> None:
+        self._perfil = perfil
+
+    def detectar(self, chroma: np.ndarray) -> tuple[str | None, str | None, float]:
+        """Calcula tônica, modo e confiança usando a estratégia de perfil configurada."""
+        classes = chroma.mean(axis=1)
+        if np.ptp(classes) == 0:  # silêncio ou chroma plano: não há tom
+            return None, None, 0.0
+        corr = self._perfil.correlacoes(classes)
+        t, modo = max(corr, key=corr.get)
+        concorrente = max(r for k, r in corr.items() if k not in ((t, modo), relativo(t, modo)))
+        return _NOTAS_PT[t], modo, round(float(corr[(t, modo)] - concorrente), 3)
 
 
 def detectar_tom(chroma: np.ndarray, perfil: str = "media") -> tuple[str | None, str | None, float]:
@@ -83,17 +160,10 @@ def detectar_tom(chroma: np.ndarray, perfil: str = "media") -> tuple[str | None,
     chroma com os perfis de tom. "media" (o padrão) faz a média das correlações KK e Temperley em
     cada tom; "kk" e "temperley" usam um perfil só. A confiança é a correlação do melhor tom
     menos a do melhor concorrente com outra armadura (o relativo fica de fora: a armadura é a mesma)."""
-    classes = chroma.mean(axis=1)
-    if np.ptp(classes) == 0:  # silêncio ou chroma plano: não há tom
-        return None, None, 0.0
-    if perfil == "media":
-        kk, te = correlacoes_tom(classes, "kk"), correlacoes_tom(classes, "temperley")
-        corr = {k: (kk[k] + te[k]) / 2 for k in kk}
-    else:
-        corr = correlacoes_tom(classes, perfil)
-    t, modo = max(corr, key=corr.get)
-    concorrente = max(r for k, r in corr.items() if k not in ((t, modo), relativo(t, modo)))
-    return _NOTAS_PT[t], modo, round(float(corr[(t, modo)] - concorrente), 3)
+    estrategia = ESTRATEGIAS_TOM.get(perfil)
+    if estrategia is None:
+        raise ValueError(f"Perfil de tom inválido: {perfil!r}")
+    return AnalisadorTom(estrategia).detectar(chroma)
 
 
 def _nome_tom(tonica: str | None, modo: str | None) -> str:
@@ -592,7 +662,7 @@ def analisar_audio(caminho: str | Path, metodo_tom: str = "media") -> dict:
     if metodo_tom == "votacao":
         # Votação dos acordes: só para comparação, sem confiança
         tom, confianca = _tom_por_votacao(acordes) or "", None
-    elif metodo_tom in ("media", *PERFIS_TOM):
+    elif metodo_tom in ESTRATEGIAS_TOM:
         tom, confianca = _detectar_tom_com_confianca(y_harm, sr, tuning, metodo_tom)
     else:
         raise ValueError(f"metodo_tom inválido: {metodo_tom!r}")
