@@ -1,8 +1,13 @@
 """Serviço de extração de metadados de áudio via librosa.
 
-Padrão de projeto aplicado: Strategy (Comportamental) na detecção de tom —
-interface ``PerfilTom``, estratégias concretas ``PerfilKK``, ``PerfilTemperley``
-e ``PerfilMedia``, e contexto ``AnalisadorTom``.
+Padrões de projeto aplicados:
+- Strategy (Comportamental) na detecção de tom — interface ``PerfilTom``,
+  estratégias concretas ``PerfilKK``, ``PerfilTemperley`` e ``PerfilMedia``,
+  e contexto ``AnalisadorTom``.
+- Chain of Responsibility (Comportamental) no pós-processamento dos segmentos
+  de acordes — classe abstrata ``ProcessadorSegmentos``, elos concretos
+  ``FundirIguais``, ``RemoverIntrusos`` e ``AbsorverCurtos``, montagem em
+  ``_montar_cadeia`` e execução em ``_pos_processar_segmentos``.
 """
 from __future__ import annotations
 
@@ -19,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 _NOTAS_PT = ["Dó", "Dó#", "Ré", "Ré#", "Mi", "Fá", "Fá#", "Sol", "Sol#", "Lá", "Lá#", "Si"]
 
+
 def _build_templates() -> dict[str, np.ndarray]:
     """Constrói um dicionário {nome_acorde: vetor_chroma_12} normalizado."""
     # Graus (semitons a partir da fundamental): maior = [0,4,7] | menor = [0,3,7]
@@ -27,7 +33,6 @@ def _build_templates() -> dict[str, np.ndarray]:
 
     templates: dict[str, np.ndarray] = {}
     for i, nota in enumerate(_NOTAS_PT):
-        
         # Acorde maior
         vec_maior = np.zeros(12)
         for g in graus_maior:
@@ -219,16 +224,16 @@ def _tom_por_votacao(acordes: list[dict]) -> str | None:
     Deriva a tonalidade a partir dos acordes detectados frame a frame.
 
     Lógica:
-    1. Agrupa ocorrências por acorde.
-    2. Identifica as raízes mais frequentes.
-    3. Para cada raiz candidata, avalia a coerência harmônica diatônica:
-       - Escala Maior (I, ii, iii, IV, V, vi)
-       - Escala Menor (i, III, iv, v, V_harm, VI, VII)
+1. Agrupa ocorrências por acorde.
+2. Identifica as raízes mais frequentes.
+3. Para cada raiz candidata, avalia a coerência harmônica diatônica:
+  - Escala Maior (I, ii, iii, IV, V, vi)
+  - Escala Menor (i, III, iv, v, V_harm, VI, VII)
        O modo com maior suporte harmônico global vence.
     """
     from collections import Counter, defaultdict
 
-    if not acordes: 
+    if not acordes:
         return None
 
     contagem: Counter = Counter(seg["acorde"] for seg in acordes)
@@ -283,7 +288,6 @@ def _tom_por_votacao(acordes: list[dict]) -> str | None:
             melhor_tom = raiz
 
     return melhor_tom or raizes_ordenadas[0]
-
 
 
 # ---------------------------------------------------------------------------
@@ -359,9 +363,9 @@ def _remover_intrusos(segmentos: list[dict], duracao_minima: float = _DURACAO_MI
 def _absorver_segmentos_curtos(segmentos: list[dict], duracao_minima: float = _DURACAO_MINIMA_ACORDE_S) -> list[dict]:
     """
     Descarta trechos menores que duracao_minima e os absorve no acorde vizinho.
-    - Se intermediário: absorve no vizinho mais longo.
-    - Se no início: absorve no próximo acorde.
-    - Se no final: absorve no acorde anterior.
+- Se intermediário: absorve no vizinho mais longo.
+- Se no início: absorve no próximo acorde.
+- Se no final: absorve no acorde anterior.
     """
     if len(segmentos) <= 1:
         return segmentos
@@ -400,22 +404,84 @@ def _absorver_segmentos_curtos(segmentos: list[dict], duracao_minima: float = _D
     return atual
 
 
+class ProcessadorSegmentos(ABC):
+    """Handler abstrato (Chain of Responsibility) para pós-processamento de segmentos de acordes."""
+
+    def __init__(self) -> None:
+        self._proximo: ProcessadorSegmentos | None = None
+
+    def encadearCom(self, proximo: ProcessadorSegmentos) -> ProcessadorSegmentos:
+        """Define o próximo elo da cadeia e o retorna para encadeamento fluente."""
+        self._proximo = proximo
+        return proximo
+
+    @abstractmethod
+    def processar(self, segmentos: list[dict]) -> list[dict]:
+        """Processa os segmentos na etapa atual e repassa para o próximo elo."""
+        pass
+
+    def _encaminhar(self, segmentos: list[dict]) -> list[dict]:
+        """Encaminha os segmentos tratados ao próximo elo, se existir."""
+        if self._proximo is not None:
+            return self._proximo.processar(segmentos)
+        return segmentos
+
+
+class FundirIguais(ProcessadorSegmentos):
+    """Elo da cadeia responsável por fundir segmentos adjacentes com o mesmo acorde."""
+
+    def processar(self, segmentos: list[dict]) -> list[dict]:
+        resultado = _fundir_segmentos_iguais(segmentos)
+        return self._encaminhar(resultado)
+
+
+class RemoverIntrusos(ProcessadorSegmentos):
+    """Elo da cadeia responsável por remover intrusos curtos (A -> B -> A)."""
+
+    def __init__(self, duracao_minima: float = _DURACAO_MINIMA_ACORDE_S) -> None:
+        super().__init__()
+        self._duracao_minima = duracao_minima
+
+    def processar(self, segmentos: list[dict]) -> list[dict]:
+        resultado = _remover_intrusos(segmentos, duracao_minima=self._duracao_minima)
+        return self._encaminhar(resultado)
+
+
+class AbsorverCurtos(ProcessadorSegmentos):
+    """Elo da cadeia responsável por absorver segmentos curtos no vizinho."""
+
+    def __init__(self, duracao_minima: float = _DURACAO_MINIMA_ACORDE_S) -> None:
+        super().__init__()
+        self._duracao_minima = duracao_minima
+
+    def processar(self, segmentos: list[dict]) -> list[dict]:
+        resultado = _absorver_segmentos_curtos(segmentos, duracao_minima=self._duracao_minima)
+        return self._encaminhar(resultado)
+
+
+def _montar_cadeia(duracao_minima: float = _DURACAO_MINIMA_ACORDE_S) -> ProcessadorSegmentos:
+    """Monta a cadeia de pós-processamento: fundir -> remover intrusos -> absorver curtos -> fundir."""
+    # 1. Garante fusão inicial de idênticos
+    inicio = FundirIguais()
+    (
+        inicio
+        # 2. Remove intrusos do tipo A -> B -> A com duração < duracao_minima
+        .encadearCom(RemoverIntrusos(duracao_minima=duracao_minima))
+        # 3. Absorve trechos curtos restantes no vizinho
+        .encadearCom(AbsorverCurtos(duracao_minima=duracao_minima))
+        # 4. Fusão final de garantia
+        .encadearCom(FundirIguais())
+    )
+    return inicio
+
+
 def _pos_processar_segmentos(segmentos: list[dict], duracao_minima: float = _DURACAO_MINIMA_ACORDE_S) -> list[dict]:
     """Aplica o pipeline completo de pós-processamento sobre os segmentos."""
     if not segmentos:
         return []
 
-    # 1. Garante fusão inicial de idênticos
-    segs = _fundir_segmentos_iguais(segmentos)
-
-    # 2. Remove intrusos do tipo A -> B -> A com duração < duracao_minima
-    segs = _remover_intrusos(segs, duracao_minima=duracao_minima)
-
-    # 3. Absorve trechos curtos restantes no vizinho
-    segs = _absorver_segmentos_curtos(segs, duracao_minima=duracao_minima)
-
-    # 4. Fusão final de garantia
-    return _fundir_segmentos_iguais(segs)
+    cadeia = _montar_cadeia(duracao_minima=duracao_minima)
+    return cadeia.processar(segmentos)
 
 
 def _detectar_acordes(y: np.ndarray, sr: int, tuning: float = 0.0) -> list[dict]:
@@ -423,13 +489,13 @@ def _detectar_acordes(y: np.ndarray, sr: int, tuning: float = 0.0) -> list[dict]
     Detecta acordes ao longo do tempo via template matching sobre chroma CQT com pós-processamento.
 
     Algoritmo:
-    1. Extrai chroma CQT a cada _HOP_LENGTH amostras (sinal harmônico).
-    2. Suaviza temporalmente o cromagrama via filtro mediano (~0,5 s) para reduzir ruído/transientes.
-    3. Para cada frame, calcula a correlação (produto interno) com os 24
+1. Extrai chroma CQT a cada _HOP_LENGTH amostras (sinal harmônico).
+2. Suaviza temporalmente o cromagrama via filtro mediano (~0,5 s) para reduzir ruído/transientes.
+3. Para cada frame, calcula a correlação (produto interno) com os 24
        templates e escolhe o acorde de maior pontuação (padrão em português).
-    4. Agrupa frames consecutivos com o mesmo acorde em segmentos contínuos.
-    5. Pós-processa: funde intrusos curtos e absorve micro-trechos (< 0,5 s) no vizinho.
-    6. Calcula a confiabilidade média ponderada do segmento (0.0–1.0).
+4. Agrupa frames consecutivos com o mesmo acorde em segmentos contínuos.
+5. Pós-processa: funde intrusos curtos e absorve micro-trechos (< 0,5 s) no vizinho.
+6. Calcula a confiabilidade média ponderada do segmento (0.0–1.0).
 
     Parâmetros:
         y: sinal harmônico (após HPSS) — sem percussão.
@@ -515,11 +581,11 @@ def _gerar_compassos(
     Monta a grade de compassos (padrão 4/4) e agrupa os acordes pertencentes a cada um (RF13).
 
     Algoritmo:
-    1. Agrupa as batidas reais (beat_track) de 4 em 4 para definir as fronteiras dos compassos.
-    2. Se houver poucas batidas detectadas (< 4), utiliza fallback aritmético baseado no BPM.
-    3. Para cada compasso [inicio, fim], identifica os acordes que soam no intervalo
+1. Agrupa as batidas reais (beat_track) de 4 em 4 para definir as fronteiras dos compassos.
+2. Se houver poucas batidas detectadas (< 4), utiliza fallback aritmético baseado no BPM.
+3. Para cada compasso [inicio, fim], identifica os acordes que soam no intervalo
        e recorta seus timestamps de atuação dentro das fronteiras do compasso.
-    4. Garante que os tempos de início e fim sejam preservados para uso na reprodução sincronizada.
+4. Garante que os tempos de início e fim sejam preservados para uso na reprodução sincronizada.
     """
     duracao = float(round(duracao_segundos, 3))
     if duracao <= 0:
