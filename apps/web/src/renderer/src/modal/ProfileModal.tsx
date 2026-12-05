@@ -1,6 +1,7 @@
+// Utiliza o padrão GoF Facade (`ApiFacade` de `service/api.ts`) para centralizar chamadas à API.
 import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../service/api'
+import { ApiFacade } from '../service/api'
 import './ProfileModal.css'
 
 interface UserProfile {
@@ -52,9 +53,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
     setNovaSenha('')
     setConfirmarSenha('')
 
-    api.get('/auth/me').then((res) => {
-      setProfile(res.data)
-      setEmail(res.data.email)
+    ApiFacade.obterPerfil<UserProfile>().then((dados) => {
+      setProfile(dados)
+      setEmail(dados.email)
     }).catch(() => {})
   }, [isOpen])
 
@@ -73,8 +74,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
     }
     setIsSaving(true)
     try {
-      const res = await api.put('/auth/me', { email })
-      setProfile(res.data)
+      const perfilAtualizado = await ApiFacade.atualizarPerfil<UserProfile>({ email })
+      setProfile(perfilAtualizado)
       setSucesso('E-mail atualizado com sucesso!')
     } catch (e: any) {
       const detail = e.response?.data?.detail
@@ -93,7 +94,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
     if (novaSenha !== confirmarSenha) { setErro('As senhas não coincidem.'); return }
     setIsSaving(true)
     try {
-      await api.put('/auth/me', { senha_atual: senhaAtual, senha: novaSenha })
+      await ApiFacade.atualizarPerfil({ senha_atual: senhaAtual, senha: novaSenha })
       setSucesso('Senha alterada com sucesso!')
       setSenhaAtual('')
       setNovaSenha('')

@@ -1,6 +1,7 @@
+// Utiliza o padrão GoF Facade (`ApiFacade` de `service/api.ts`) para centralizar chamadas à API.
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api } from '../service/api'
+import { ApiFacade } from '../service/api'
 import {
   FaixaMetadata,
   formatarTom,
@@ -70,7 +71,7 @@ function DashboardPage(): React.JSX.Element {
     setExcluindo(true)
     setErroExcluir('')
     try {
-      await api.delete(`/faixas/${paraExcluir.id_faixa}`)
+      await ApiFacade.excluirFaixa(paraExcluir.id_faixa)
       setScores((atuais) => atuais.filter((f) => f.id_faixa !== paraExcluir.id_faixa))
       if (avisoCifra?.id_faixa === paraExcluir.id_faixa) {
         setAvisoCifra(null)
@@ -92,8 +93,8 @@ function DashboardPage(): React.JSX.Element {
       return
     }
     try {
-      const response = await api.get<Faixa[]>('/faixas')
-      const faixasBase = Array.isArray(response.data) ? response.data : []
+      const dadosFaixas = await ApiFacade.listarFaixas<Faixa[]>()
+      const faixasBase = Array.isArray(dadosFaixas) ? dadosFaixas : []
 
       const faixasCompletas = await Promise.all(
         faixasBase.map(async (faixa) => {
@@ -102,15 +103,13 @@ function DashboardPage(): React.JSX.Element {
 
           if (faixa.status === 'processado' && faltandoDados) {
             try {
-              const resAnalise = await api.get<AnaliseResumo>(
-                `/faixas/${faixa.id_faixa}/analise`
-              )
+              const analise = await ApiFacade.obterAnalise<AnaliseResumo>(faixa.id_faixa)
               return {
                 ...faixa,
-                tom: faixa.tom || resAnalise.data.tom,
-                bpm: faixa.bpm ?? resAnalise.data.bpm,
+                tom: faixa.tom || analise.tom,
+                bpm: faixa.bpm ?? analise.bpm,
                 duracao_segundos:
-                  faixa.duracao_segundos ?? resAnalise.data.duracao_segundos
+                  faixa.duracao_segundos ?? analise.duracao_segundos
               }
             } catch {
               return faixa

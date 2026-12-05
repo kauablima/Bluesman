@@ -1,7 +1,8 @@
+// Utiliza o padrão GoF Facade (`ApiFacade` de `service/api.ts`) para centralizar chamadas à API.
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { EyeOff, Lightbulb, Type } from 'lucide-react'
-import { api } from '../service/api'
+import { ApiFacade } from '../service/api'
 import {
   FaixaMetadata,
   formatarTomResultado,
@@ -41,12 +42,12 @@ function ResultadoPage(): React.JSX.Element {
 
       try {
         const [respostaFaixa, respostaAnalise] = await Promise.all([
-          api.get<FaixaMetadata>(`/faixas/${id}`),
-          api.get<AnaliseComCompassos>(`/faixas/${id}/analise`)
+          ApiFacade.detalharFaixa<FaixaMetadata>(id),
+          ApiFacade.obterAnalise<AnaliseComCompassos>(id)
         ])
 
-        setFaixa(respostaFaixa.data)
-        setAnalise(respostaAnalise.data)
+        setFaixa(respostaFaixa)
+        setAnalise(respostaAnalise)
       } catch (error) {
         console.error('Erro ao carregar resultado:', error)
 
