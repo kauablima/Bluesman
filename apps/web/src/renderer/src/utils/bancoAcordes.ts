@@ -1,3 +1,9 @@
+/**
+ * Padrão GoF Adapter — Adaptee (Adaptado).
+ *
+ * `BANCO_ACORDES` atua como o objeto adaptado contendo os formatos brutos dos acordes,
+ * sendo consumido exclusivamente por `AcordeAdapter` (`utils/acordeAdapter.ts`).
+ */
 export interface Pestana {
   fret: number
   fromString: number
@@ -238,62 +244,5 @@ export const BANCO_ACORDES: Record<string, FormatoAcorde> = {
     fingers: [0, 1, 3, 1, 2, 1],
     barres: [{ fret: 2, fromString: 5, toString: 1 }]
   }
-}
-
-const ENARMONIA: Record<string, string> = {
-  Db: 'C#',
-  Eb: 'D#',
-  Fb: 'E',
-  Gb: 'F#',
-  Ab: 'G#',
-  Bb: 'A#',
-  Cb: 'B',
-  'E#': 'F',
-  'B#': 'C'
-}
-
-const QUALIDADES: Record<string, string> = {
-  '': '',
-  M: '',
-  maj: '',
-  MAJ: '',
-  major: '',
-  maior: '',
-  m: 'm',
-  min: 'm',
-  MIN: 'm',
-  minor: 'm',
-  menor: 'm',
-  '7': '7',
-  dom7: '7',
-  '7M': 'M7',
-  M7: 'M7',
-  maj7: 'M7',
-  MAJ7: 'M7',
-  Maj7: 'M7',
-  m7: 'm7',
-  min7: 'm7',
-  MIN7: 'm7',
-  minor7: 'm7'
-}
-
-export function normalizarNomeAcorde(acorde: string): string {
-  const limpo = acorde?.trim()
-  if (!limpo) return ''
-
-  const match = limpo.match(/^([A-Ga-g])([#b]?)\s*:?\s*(.*)$/)
-  if (!match) return limpo
-
-  const raizBruta = `${match[1].toUpperCase()}${match[2]}`
-  const tonica = ENARMONIA[raizBruta] ?? raizBruta
-  const sufixoBruto = match[3].trim()
-  const qualidade = sufixoBruto in QUALIDADES ? QUALIDADES[sufixoBruto] : sufixoBruto
-
-  return `${tonica}${qualidade}`
-}
-
-export function obterDadosAcorde(nomeAcorde: string): FormatoAcorde | null {
-  const chave = normalizarNomeAcorde(nomeAcorde)
-  return BANCO_ACORDES[chave] ?? null
 }
 

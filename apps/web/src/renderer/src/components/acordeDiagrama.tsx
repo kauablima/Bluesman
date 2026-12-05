@@ -1,12 +1,16 @@
+// Utiliza o padrão GoF Adapter via `ProvedorAcorde` / `AcordeAdapter` (`utils/acordeAdapter.ts`).
 import React from 'react'
-import { obterDadosAcorde } from '../utils/bancoAcordes'
+import { AcordeAdapter, ProvedorAcorde } from '../utils/acordeAdapter'
 
 interface AcordeDiagramaProps {
   chordName?: string
   nomeAcorde?: string
   isDimmed?: boolean
   inativo?: boolean
+  provedor?: ProvedorAcorde
 }
+
+const provedorAcordePadrao: ProvedorAcorde = new AcordeAdapter()
 
 const STRING_X = [20, 36, 52, 68, 84, 100]
 const FRET_Y = [30, 52, 74, 96, 118, 140]
@@ -16,11 +20,12 @@ export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({
   chordName,
   nomeAcorde,
   isDimmed,
-  inativo
+  inativo,
+  provedor = provedorAcordePadrao
 }) => {
   const nome = chordName ?? nomeAcorde ?? ''
   const dimmed = isDimmed ?? inativo ?? false
-  const chord = obterDadosAcorde(nome)
+  const chord = provedor.obterDados(nome)
   const stateClass = dimmed ? 'chord-diagram--dimmed' : 'chord-diagram--active'
 
   if (!chord) {
