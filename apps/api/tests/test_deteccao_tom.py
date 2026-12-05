@@ -17,6 +17,11 @@ from service.audio_analysis import (
     _NOTAS_PT,
     LIMIAR_CONFIANCA_TOM,
     PERFIS_TOM,
+    AnalisadorTom,
+    PerfilKK,
+    PerfilMedia,
+    PerfilTemperley,
+    PerfilTom,
     analisar_audio,
     correlacoes_tom,
     detectar_tom,
@@ -130,3 +135,35 @@ def test_analisar_audio_votacao_e_so_opcao_de_comparacao(tmp_path):
     assert r["confianca"] is None and r["tom_estimado"] is False
     with pytest.raises(ValueError):
         analisar_audio(wav, metodo_tom="inexistente")
+
+
+@pytest.mark.parametrize("nome, estrategia_cls", [
+    ("kk", PerfilKK),
+    ("temperley", PerfilTemperley),
+    ("media", PerfilMedia),
+])
+def test_estrategias_equivalem_a_detectar_tom(nome, estrategia_cls):
+    chroma = _chroma(4, "maior")
+    assert AnalisadorTom(estrategia_cls()).detectar(chroma) == detectar_tom(chroma, nome)
+
+
+def test_analisador_tom_aceita_nova_estrategia_sem_alteracao():
+    class PerfilCustomizado(PerfilTom):
+        def correlacoes(self, classes: np.ndarray) -> dict[tuple[int, str], float]:
+            resultado = {
+                (t, modo): 0.2
+                for modo in ("maior", "menor")
+                for t in range(12)
+            }
+            resultado[(6, "menor")] = 1.0  # Fá#m
+            resultado[(9, "maior")] = 0.95  # relativo (Lá maior) fica fora do concorrente
+            return resultado
+
+    chroma = np.arange(12, dtype=float).reshape(12, 1)
+    assert AnalisadorTom(PerfilCustomizado()).detectar(chroma) == ("Fá#", "menor", 0.8)
+
+
+def test_detectar_tom_perfil_invalido_lanca_value_error():
+    chroma = np.arange(12, dtype=float).reshape(12, 1)
+    with pytest.raises(ValueError):
+        detectar_tom(chroma, "inexistente")
