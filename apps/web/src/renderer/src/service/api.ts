@@ -1,4 +1,18 @@
-import axios from 'axios';
+/**
+ * Padrão GoF Facade (`ApiFacade`) aplicado neste arquivo para centralizar e simplificar
+ * o acesso à API REST sobre a instância Axios `api`.
+ *
+ * Utilizado em:
+ * - apps/web/src/renderer/src/pages/UploadPage.tsx
+ * - apps/web/src/renderer/src/pages/DashboardPage.tsx
+ * - apps/web/src/renderer/src/pages/ResultadoPage.tsx
+ * - apps/web/src/renderer/src/pages/ProfileScreen.tsx
+ * - apps/web/src/renderer/src/modal/ProfileModal.tsx
+ * - apps/web/src/renderer/src/utils/cancelarTranscricao.ts
+ * - apps/web/src/renderer/src/pages/LoginPage.tsx (via alias `authService`)
+ * - apps/web/src/renderer/src/pages/RegisterPage.tsx (via alias `authService`)
+ */
+import axios, { AxiosRequestConfig } from 'axios';
 
 // Cria a instância do Axios com a URL base da nossa API em Python
 export const api = axios.create({
@@ -27,14 +41,51 @@ api.interceptors.request.use(
   }
 );
 
-// (Opcional) Podemos já exportar métodos prontos baseados na rota que criamos
-export const authService = {
+export const ApiFacade = {
   login: async (email: string, senha: string) => {
     const response = await api.post('/auth/login', { email, senha });
     return response.data;
   },
-  register: async (dadosUsuario: any) => {
-    const response = await api.post('/auth/register', dadosUsuario);
+  register: async (dados: any) => {
+    const response = await api.post('/auth/register', dados);
     return response.data;
-  }
+  },
+  obterPerfil: async <T = any>(): Promise<T> => {
+    const response = await api.get<T>('/auth/me');
+    return response.data;
+  },
+  atualizarPerfil: async <T = any>(dados: any): Promise<T> => {
+    const response = await api.put<T>('/auth/me', dados);
+    return response.data;
+  },
+  listarFaixas: async <T = any>(config?: AxiosRequestConfig): Promise<T> => {
+    const response = await api.get<T>('/faixas', config);
+    return response.data;
+  },
+  detalharFaixa: async <T = any>(id: number | string, config?: AxiosRequestConfig): Promise<T> => {
+    const response = await api.get<T>(`/faixas/${id}`, config);
+    return response.data;
+  },
+  obterAnalise: async <T = any>(id: number | string): Promise<T> => {
+    const response = await api.get<T>(`/faixas/${id}/analise`);
+    return response.data;
+  },
+  enviarAudio: async <T = any>(formData: FormData, config?: AxiosRequestConfig): Promise<T> => {
+    const response = await api.post<T>('/faixas/upload', formData, {
+      ...config,
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        ...config?.headers,
+      },
+    });
+    return response.data;
+  },
+  excluirFaixa: async (id: number | string, config?: AxiosRequestConfig): Promise<void> => {
+    await api.delete(`/faixas/${id}`, config);
+  },
+  cancelarFaixa: async (id: number | string, config?: AxiosRequestConfig): Promise<void> => {
+    await api.post(`/faixas/${id}/cancelar`, undefined, config);
+  },
 };
+
+export const authService = ApiFacade;

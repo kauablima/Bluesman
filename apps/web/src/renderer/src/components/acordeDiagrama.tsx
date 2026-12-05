@@ -1,32 +1,46 @@
+// Utiliza o padrão GoF Adapter via `ProvedorAcorde` / `AcordeAdapter` (`utils/acordeAdapter.ts`).
 import React from 'react'
-import { obterDadosAcorde } from '../utils/bancoAcordes'
+import { AcordeAdapter, ProvedorAcorde } from '../utils/acordeAdapter'
 
 interface AcordeDiagramaProps {
-  chordName: string
-  isDimmed?: boolean // true para acordes seguintes/inativos durante a reprodução
+  chordName?: string
+  nomeAcorde?: string
+  isDimmed?: boolean
+  inativo?: boolean
+  provedor?: ProvedorAcorde
 }
 
-const STRING_X = [20, 36, 52, 68, 84, 100] // Posição X das 6 cordas (6ª a 1ª)
-const FRET_Y = [30, 52, 74, 96, 118, 140]  // Posição Y da pestana + 5 trastes
+const provedorAcordePadrao: ProvedorAcorde = new AcordeAdapter()
+
+const STRING_X = [20, 36, 52, 68, 84, 100]
+const FRET_Y = [30, 52, 74, 96, 118, 140]
 const FRET_HEIGHT = 22
 
-export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({ chordName, isDimmed = false }) => {
-  const chord = obterDadosAcorde(chordName)
-  const stateClass = isDimmed ? 'chord-diagram--dimmed' : 'chord-diagram--active'
+export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({
+  chordName,
+  nomeAcorde,
+  isDimmed,
+  inativo,
+  provedor = provedorAcordePadrao
+}) => {
+  const nome = chordName ?? nomeAcorde ?? ''
+  const dimmed = isDimmed ?? inativo ?? false
+  const chord = provedor.obterDados(nome)
+  const stateClass = dimmed ? 'chord-diagram--dimmed' : 'chord-diagram--active'
 
-  // Fallback: Acordes fora da tabela mostram apenas o nome
   if (!chord) {
     return (
       <div className={`chord-diagram chord-diagram--fallback ${stateClass}`}>
-        <span className="chord-fallback-name">{chordName}</span>
+        <span className="chord-fallback-name">{nome}</span>
       </div>
     )
   }
 
+  const baseFret = chord.baseFret ?? 1
+
   return (
     <div className={`chord-diagram ${stateClass}`}>
       <svg viewBox="0 0 120 190" className="chord-svg">
-        {/* Indicadores de corda solta (O) ou abafada (X) no topo */}
         {chord.frets.map((fret, i) => {
           const x = STRING_X[i]
           if (fret === 0) {
@@ -53,17 +67,28 @@ export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({ chordName, isDim
           return null
         })}
 
-        {/* Pestana superior (Nut) mais espessa */}
+        {baseFret > 1 && (
+          <text
+            x={12}
+            y={FRET_Y[0] + FRET_HEIGHT * 0.5 + 4}
+            textAnchor="end"
+            fill="currentColor"
+            fontSize="10"
+            fontWeight="600"
+          >
+            {baseFret}ª
+          </text>
+        )}
+
         <line
           x1={STRING_X[0] - 0.5}
           y1={FRET_Y[0]}
           x2={STRING_X[5] + 0.5}
           y2={FRET_Y[0]}
           stroke="currentColor"
-          strokeWidth={4}
+          strokeWidth={baseFret === 1 ? 4 : 1.5}
         />
 
-        {/* Linhas horizontais (Trastes 1 a 5) */}
         {FRET_Y.slice(1).map((y, idx) => (
           <line
             key={`fret-${idx}`}
@@ -76,7 +101,6 @@ export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({ chordName, isDim
           />
         ))}
 
-        {/* Linhas verticais (6 Cordas) */}
         {STRING_X.map((x, idx) => (
           <line
             key={`string-${idx}`}
@@ -89,13 +113,13 @@ export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({ chordName, isDim
           />
         ))}
 
-        {/* Pestanas de dedo (Barres) */}
         {chord.barres?.map((barre, idx) => {
           const startIdx = 6 - barre.fromString
           const endIdx = 6 - barre.toString
           const x1 = Math.min(STRING_X[startIdx], STRING_X[endIdx]) - 5
           const x2 = Math.max(STRING_X[startIdx], STRING_X[endIdx]) + 5
-          const cy = FRET_Y[0] + (barre.fret - 0.5) * FRET_HEIGHT
+          const relativeFret = barre.fret - baseFret + 1
+          const cy = FRET_Y[0] + (relativeFret - 0.5) * FRET_HEIGHT
 
           return (
             <rect
@@ -110,11 +134,9 @@ export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({ chordName, isDim
           )
         })}
 
-        {/* Bolinhas das casas pressionadas */}
         {chord.frets.map((fret, i) => {
           if (fret <= 0) return null
 
-          // Evita desenhar bolinha duplicada se já estiver coberta por uma pestana na mesma casa
           const coveredByBarre = chord.barres?.some((b) => {
             const stringNum = 6 - i
             return b.fret === fret && stringNum <= b.fromString && stringNum >= b.toString
@@ -122,12 +144,12 @@ export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({ chordName, isDim
           if (coveredByBarre) return null
 
           const cx = STRING_X[i]
-          const cy = FRET_Y[0] + (fret - 0.5) * FRET_HEIGHT
+          const relativeFret = fret - baseFret + 1
+          const cy = FRET_Y[0] + (relativeFret - 0.5) * FRET_HEIGHT
 
           return <circle key={`dot-${i}`} cx={cx} cy={cy} r={5.5} fill="currentColor" />
         })}
 
-        {/* Números dos dedos abaixo do braço */}
         {chord.fingers.map((finger, i) =>
           finger > 0 ? (
             <text
@@ -143,7 +165,6 @@ export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({ chordName, isDim
           ) : null
         )}
 
-        {/* Nome do acorde */}
         <text
           x={60}
           y={182}
@@ -152,7 +173,7 @@ export const AcordeDiagrama: React.FC<AcordeDiagramaProps> = ({ chordName, isDim
           fontSize="16"
           fontWeight="500"
         >
-          {chordName}
+          {nome}
         </text>
       </svg>
     </div>

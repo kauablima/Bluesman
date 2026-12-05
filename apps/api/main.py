@@ -1,11 +1,16 @@
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI
 from database.connection import engine
-from database.models import Base
+from database.migrations import garantir_migracoes
 from models.user import router as user_router
 from models.faixa import router as faixa_router
 
-Base.metadata.create_all(bind=engine)
+
+def _garantir_migracoes():
+    garantir_migracoes(engine)
+
+
+_garantir_migracoes()
 
 app = FastAPI(title="Bluesman API", version="1.0.0")
 @app.get("/health")

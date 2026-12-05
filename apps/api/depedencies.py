@@ -1,5 +1,5 @@
-from typing import Generator
-from fastapi import Depends, HTTPException, status
+from typing import Generator, Optional
+from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 from sqlalchemy.orm import Session
@@ -20,19 +20,21 @@ def get_db() -> Generator[Session, None, None]:
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(http_bearer),
+    token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ) -> Usuario:
-    """Valida o token JWT no cabeçalho Authorization e retorna o usuário logado."""
+    """Valida o token JWT no cabeçalho Authorization ou query param e retorna o usuário logado."""
     credenciais_invalidas = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Credenciais inválidas ou token expirado",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    if not credentials:
+    raw_token = credentials.credentials if credentials else token
+    if not raw_token:
         raise credenciais_invalidas
 
     try:
-        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(raw_token, SECRET_KEY, algorithms=[ALGORITHM])
         id_usuario = payload.get("sub")
         if id_usuario is None:
             raise credenciais_invalidas

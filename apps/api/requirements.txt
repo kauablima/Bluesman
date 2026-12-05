@@ -45,3 +45,6 @@ email-validator==2.3.0
 librosa==0.10.2
 soundfile==0.13.1
 scipy==1.18.1
+httpx==0.28.1
+httpcore==1.0.9
+

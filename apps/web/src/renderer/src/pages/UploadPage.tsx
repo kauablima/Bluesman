@@ -1,10 +1,14 @@
+// Utiliza o padrão GoF Facade (`ApiFacade` de `service/api.ts`) para centralizar chamadas à API.
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../service/api'
+import { AlertCircle, CheckCircle2, Loader2, RotateCcw, Upload } from 'lucide-react'
+import { ApiFacade } from '../service/api'
 import { FaixaMetadata, formatarTom, formatarBpm, formatarDuracao } from '../utils/audioMetadata'
 import { cancelarMultiplasTranscricoes } from '../utils/cancelarTranscricao'
 import '../assets/upload.css'
 import { BotaoVoltar } from '../components/BotaoVoltar'
+
+type StatusEnvio = 'ocioso' | 'enviando' | 'sucesso' | 'erro'
 
 const INSTRUMENTOS = [
   {
@@ -21,10 +25,12 @@ const INSTRUMENTOS = [
 
 const MAX_ARQUIVOS = 5
 const MAX_TAMANHO_MB = 50
+const LIMITE_TRANSCRICOES = 6
 
 function UploadPage(): React.JSX.Element {
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
+  const popupActionRef = useRef<HTMLButtonElement>(null)
 
   const [step, setStep] = useState<1 | 2>(1)
   const [files, setFiles] = useState<File[]>([])
@@ -32,9 +38,15 @@ function UploadPage(): React.JSX.Element {
   const [instrumento, setInstrumento] = useState<(typeof INSTRUMENTOS)[number] | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  const [statusEnvio, setStatusEnvio] = useState<StatusEnvio>('ocioso')
   const [progresso, setProgresso] = useState(0)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+  const [popupLimiteMsg, setPopupLimiteMsg] = useState('')
+  const [popupTick, setPopupTick] = useState(0)
+
+  // Limite simples de transcrições (máximo de 6)
+  const [totalTranscricoes, setTotalTranscricoes] = useState<number | null>(null)
 
   // Estados do RF10 (processamento e metadados)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -45,16 +57,84 @@ function UploadPage(): React.JSX.Element {
 
   const abortControllerRef = useRef<AbortController | null>(null)
   const canceladoRef = useRef(false)
+  const enviandoRef = useRef(false)
   const faixasEmProcessamentoRef = useRef<number[]>([])
 
+  const podeEnviar = files.length > 0 && Boolean(instrumento)
+
+  const transcricoesUsadas = totalTranscricoes ?? 0
+  const transcricoesRestantes =
+    totalTranscricoes === null ? null : Math.max(0, LIMITE_TRANSCRICOES - totalTranscricoes)
+  const limiteAtingido = totalTranscricoes !== null && totalTranscricoes >= LIMITE_TRANSCRICOES
+  const excedeLimiteComSelecao =
+    totalTranscricoes !== null && totalTranscricoes + files.length > LIMITE_TRANSCRICOES
+
+  function dispararPopupLimite(mensagem: string): void {
+    setPopupLimiteMsg(mensagem)
+    setPopupTick((t) => t + 1)
+  }
+
   useEffect(() => {
+    if (popupLimiteMsg) {
+      requestAnimationFrame(() => {
+        popupActionRef.current?.focus()
+      })
+    }
+  }, [popupLimiteMsg, popupTick])
+
+  async function carregarContagemTranscricoes(signal?: AbortSignal): Promise<void> {
+    try {
+      const dados = await ApiFacade.listarFaixas<unknown>({ signal })
+
+      if (Array.isArray(dados)) {
+        setTotalTranscricoes(dados.length)
+      } else if (dados && typeof dados === 'object') {
+        const obj = dados as {
+          total?: number
+          quantidade?: number
+          usadas?: number
+          faixas?: unknown[]
+          items?: unknown[]
+        }
+        if (Array.isArray(obj.faixas)) {
+          setTotalTranscricoes(obj.faixas.length)
+        } else if (Array.isArray(obj.items)) {
+          setTotalTranscricoes(obj.items.length)
+        } else if (typeof obj.total === 'number') {
+          setTotalTranscricoes(obj.total)
+        } else if (typeof obj.quantidade === 'number') {
+          setTotalTranscricoes(obj.quantidade)
+        } else if (typeof obj.usadas === 'number') {
+          setTotalTranscricoes(obj.usadas)
+        }
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'CanceledError') return
+      console.error('Erro ao consultar quantidade de transcrições:', err)
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void carregarContagemTranscricoes(controller.signal)
+
     return () => {
+      controller.abort()
+      canceladoRef.current = true
+      enviandoRef.current = false
       abortControllerRef.current?.abort()
     }
   }, [])
 
   function handleFiles(newFiles: FileList | null): void {
     if (!newFiles) return
+
+    if (limiteAtingido) {
+      dispararPopupLimite(
+        `Você atingiu o limite de ${LIMITE_TRANSCRICOES} transcrições nesse plano. Não é possível adicionar novos arquivos durante esse mês.`
+      )
+      return
+    }
 
     const avisos: string[] = []
     const validos = Array.from(newFiles).filter((f) => {
@@ -69,15 +149,28 @@ function UploadPage(): React.JSX.Element {
       return true
     })
 
-    const total = [...files, ...validos]
-    const mensagens: string[] = [...avisos]
-    if (total.length > MAX_ARQUIVOS) mensagens.push(`Máximo de ${MAX_ARQUIVOS} arquivos por envio.`)
-    setAviso(mensagens.join(' '))
-    setFiles(total.slice(0, MAX_ARQUIVOS))
+    const combinados = [...files, ...validos]
+    if (combinados.length > MAX_ARQUIVOS) {
+      avisos.push(`Máximo de ${MAX_ARQUIVOS} arquivos por envio.`)
+    }
+    const proximosArquivos = combinados.slice(0, MAX_ARQUIVOS)
+    setAviso(avisos.join(' '))
+    setFiles(proximosArquivos)
+
+    if (
+      totalTranscricoes !== null &&
+      totalTranscricoes + proximosArquivos.length > LIMITE_TRANSCRICOES
+    ) {
+      const restantes = transcricoesRestantes ?? 0
+      dispararPopupLimite(
+        `Você selecionou ${proximosArquivos.length} arquivo(s), mas só resta(m) ${restantes} transcrição(ões) no limite de ${LIMITE_TRANSCRICOES}. Remova arquivos para continuar.`
+      )
+    }
   }
 
   function handleRemoveFile(indexToRemove: number): void {
     setFiles((atuais) => atuais.filter((_, i) => i !== indexToRemove))
+    setErro('')
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>): void {
@@ -93,6 +186,25 @@ function UploadPage(): React.JSX.Element {
     // Apenas seleciona o instrumento, sem iniciar o envio
     setInstrumento(inst)
   }
+
+  function abrirConfirmacao(): void {
+    if (limiteAtingido) {
+      dispararPopupLimite(
+        `Limite de ${LIMITE_TRANSCRICOES} transcrições atingido. Remova os arquivos selecionados para encerrar o envio.`
+      )
+      return
+    }
+    if (excedeLimiteComSelecao) {
+      const restantes = transcricoesRestantes ?? 0
+      dispararPopupLimite(
+        `Limite de ${LIMITE_TRANSCRICOES} transcrições excedido. Remova arquivos para manter no máximo ${restantes} transcrição(ões) neste envio.`
+      )
+      return
+    }
+    setErro('')
+    setShowModal(true)
+  }
+
   // Faz polling nos metadados das faixas até todas finalizarem ou serem canceladas
   async function pollFaixas(ids: number[], signal: AbortSignal): Promise<FaixaMetadata[]> {
     const maxTentativas = 40
@@ -112,7 +224,7 @@ function UploadPage(): React.JSX.Element {
 
       try {
         const promessas = ids.map((id) =>
-          api.get<FaixaMetadata>(`/faixas/${id}`, { signal }).then((r) => r.data)
+          ApiFacade.detalharFaixa<FaixaMetadata>(id, { signal })
         )
         faixasAtuais = await Promise.all(promessas)
 
@@ -142,10 +254,13 @@ function UploadPage(): React.JSX.Element {
 
     const idsParaCancelar = [...faixasEmProcessamentoRef.current]
     await cancelarMultiplasTranscricoes(idsParaCancelar)
+    await carregarContagemTranscricoes()
 
     faixasEmProcessamentoRef.current = []
     abortControllerRef.current = null
+    enviandoRef.current = false
     setIsSending(false)
+    setStatusEnvio('ocioso')
     setIsProcessing(false)
     setShowModal(false)
     setProgresso(0)
@@ -154,15 +269,27 @@ function UploadPage(): React.JSX.Element {
     setIsCanceling(false)
   }
 
-  // Ao clicar em Ok: envia os arquivos e dispara o processamento de metadados
+  // Ao clicar em Enviar: envia os arquivos com bloqueio de clique duplo e feedback claro de estado
   async function confirmar(): Promise<void> {
-    if (!instrumento) return
+    if (!podeEnviar || !instrumento || enviandoRef.current || isSending) return
+
+    if (limiteAtingido || excedeLimiteComSelecao) {
+      const restantes = transcricoesRestantes ?? 0
+      setShowModal(false)
+      dispararPopupLimite(
+        `Limite de ${LIMITE_TRANSCRICOES} transcrições excedido. Remova arquivos para enviar no máximo ${restantes}.`
+      )
+      return
+    }
+
+    enviandoRef.current = true
     const controller = new AbortController()
     abortControllerRef.current = controller
     canceladoRef.current = false
     faixasEmProcessamentoRef.current = []
 
     setIsSending(true)
+    setStatusEnvio('enviando')
     setProgresso(0)
     setErro('')
     setAviso('')
@@ -171,8 +298,7 @@ function UploadPage(): React.JSX.Element {
       files.forEach((f) => formData.append('arquivos', f))
       formData.append('instrumento', instrumento.valor)
 
-      const response = await api.post<FaixaMetadata[]>('/faixas/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      const criadas = await ApiFacade.enviarAudio<FaixaMetadata[]>(formData, {
         signal: controller.signal,
         onUploadProgress: (progressEvent) => {
           const percent = Math.round(
@@ -182,13 +308,31 @@ function UploadPage(): React.JSX.Element {
         }
       })
 
-      if (canceladoRef.current || controller.signal.aborted) return
+      if (canceladoRef.current || controller.signal.aborted) {
+        enviandoRef.current = false
+        return
+      }
 
+      // Exibe feedback visual claro de envio concluído antes de avançar para o processamento
+      setProgresso(100)
+      setStatusEnvio('sucesso')
+      await new Promise((resolve) => setTimeout(resolve, 650))
+
+      if (canceladoRef.current || controller.signal.aborted) {
+        enviandoRef.current = false
+        return
+      }
+
+      enviandoRef.current = false
       setShowModal(false)
       setIsSending(false)
+      setStatusEnvio('ocioso')
       setProgresso(0)
 
-      const criadas = response.data
+      setTotalTranscricoes((prev) =>
+        prev === null ? (criadas?.length ?? files.length) : prev + (criadas?.length ?? files.length)
+      )
+
       if (criadas && criadas.length > 0) {
         // RNF05: Apresentar indicador de carregamento durante o processamento
         setIsProcessing(true)
@@ -206,13 +350,32 @@ function UploadPage(): React.JSX.Element {
         setConcluido(true)
       }
     } catch (e) {
+      enviandoRef.current = false
       if (canceladoRef.current || controller.signal.aborted) {
         return
       }
-      console.error('Erro ao enviar arquivos:', (e as { response?: { data?: unknown } }).response?.data ?? e)
-      const detail = (e as { response?: { data?: { detail?: unknown } } }).response?.data?.detail
-      setErro(typeof detail === 'string' ? detail : 'Erro ao enviar os arquivos. Tente novamente.')
+      const responseData = (e as { response?: { status?: number; data?: { detail?: unknown } } })
+        .response
+      console.error('Erro ao enviar arquivos:', responseData?.data ?? e)
+
+      const detail = responseData?.data?.detail
+      const detailTexto = typeof detail === 'string' ? detail : ''
+      const bloqueadoPorLimite =
+        responseData?.status === 402 ||
+        responseData?.status === 429 ||
+        /limite|crédito|credito|transcriç|transcric/i.test(detailTexto)
+
+      if (bloqueadoPorLimite) {
+        setTotalTranscricoes(LIMITE_TRANSCRICOES)
+        setErro(
+          `Limite de ${LIMITE_TRANSCRICOES} transcrições atingido. Não é possível realizar novas transcrições.`
+        )
+      } else {
+        setErro(detailTexto || 'Erro ao enviar os arquivos. Tente novamente.')
+      }
+
       setIsSending(false)
+      setStatusEnvio('erro')
       setIsProcessing(false)
       setProgresso(0)
     }
@@ -229,24 +392,42 @@ function UploadPage(): React.JSX.Element {
           <header className="newscore-header">
             <h1 className="newscore-title font-display">Nova Escrita</h1>
             <p className="newscore-subtitle">Gere partituras em poucos cliques</p>
+            {totalTranscricoes !== null && (
+              <p className="newscore-subtitle up-limit-counter">
+                Transcrições: {transcricoesUsadas} de {LIMITE_TRANSCRICOES} (
+                {transcricoesRestantes} restantes)
+              </p>
+            )}
           </header>
           <div className="newscore-divider"></div>
 
+          {limiteAtingido && (
+            <p className="up-modal-erro up-limit-banner" role="alert">
+              Você atingiu o limite de {LIMITE_TRANSCRICOES} transcrições. Novas transcrições estão
+              bloqueadas.
+            </p>
+          )}
+
           <div
-            className={`dropzone-area ${isDragging ? 'active' : ''}`}
+            className={`dropzone-area ${isDragging ? 'active' : ''} ${
+              limiteAtingido ? 'up-area-blocked' : ''
+            }`}
             onDragOver={(e) => {
               e.preventDefault()
-              setIsDragging(true)
+              if (!limiteAtingido) setIsDragging(true)
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            onClick={() => inputRef.current?.click()}
+            onClick={() => {
+              if (!limiteAtingido) inputRef.current?.click()
+            }}
           >
             <input
               ref={inputRef}
               type="file"
               accept=".mp3,.wav,audio/mpeg,audio/wav"
               multiple
+              disabled={limiteAtingido}
               hidden
               onChange={(e) => {
                 handleFiles(e.target.files)
@@ -261,7 +442,7 @@ function UploadPage(): React.JSX.Element {
           </div>
 
           {aviso && (
-            <p className="up-modal-erro" style={{ marginTop: '1rem' }}>
+            <p className="up-modal-erro up-limit-banner" >
               {aviso}
             </p>
           )}
@@ -288,17 +469,9 @@ function UploadPage(): React.JSX.Element {
 
       {step === 1 && (
         <div className="instrument-selection">
-          <div style={{ marginBottom: '3rem' }}>
+          <div className="up-file-list-preview">
             {files.map((f, i) => (
-              <p
-                key={`${f.name}-${i}`}
-                style={{
-                  color: 'var(--color-cinza-claro)',
-                  fontSize: '14px',
-                  marginTop: '0.5rem',
-                  textAlign: 'center'
-                }}
-              >
+              <p key={`${f.name}-${i}`} className="up-file-preview-item">
                 {f.name}
               </p>
             ))}
@@ -324,20 +497,49 @@ function UploadPage(): React.JSX.Element {
               </div>
             ))}
           </div>
-            {(files.length === 0 || !instrumento) && (
-              <p className="up-form-hint" role="status">
-                {files.length === 0 && 'Adicione pelo menos um arquivo MP3 ou WAV. '}
-                {!instrumento && 'Selecione o instrumento Violão.'}
-              </p>
-            )}
-                    <button
-                      type="button"
-                      className="btn btn-primary up-continue"
-                      disabled={files.length === 0 || !instrumento}
-                      onClick={() => setShowModal(true)}
-                    >
-                      Iniciar transcrição
-                    </button>
+          {!podeEnviar && (
+            <p className="up-form-hint" role="status">
+              {files.length === 0 && 'Adicione pelo menos um arquivo MP3 ou WAV. '}
+              {!instrumento && 'Selecione o instrumento Violão.'}
+            </p>
+          )}
+          <button
+            type="button"
+            className={`btn btn-primary up-continue up-send-btn ${!podeEnviar || isSending || isProcessing ? 'up-send-btn--desabilitado' : ''}`}
+            disabled={!podeEnviar || isSending || isProcessing}
+            aria-disabled={!podeEnviar || isSending || isProcessing}
+            onClick={abrirConfirmacao}
+          >
+            <Upload size={16} aria-hidden="true" />
+            <span>Iniciar transcrição</span>
+          </button>
+        </div>
+      )}
+
+      {popupLimiteMsg && (
+        <div
+          key={popupTick}
+          className="loading-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="popup-limite-titulo"
+        >
+          <div className="up-modal up-popup-modal">
+            <h2 id="popup-limite-titulo" className="font-display up-modal-title">
+              Limite de transcrições
+            </h2>
+            <p className="up-modal-erro up-popup-mensagem">
+              {popupLimiteMsg}
+            </p>
+            <button
+              ref={popupActionRef}
+              type="button"
+              className="btn btn-primary btn-full"
+              onClick={() => setPopupLimiteMsg('')}
+            >
+              Entendi, remover arquivos
+            </button>
+          </div>
         </div>
       )}
 
@@ -353,60 +555,91 @@ function UploadPage(): React.JSX.Element {
                 </div>
               ))}
             </div>
-            {isSending && (
-              <div style={{ margin: '1rem 0' }}>
-                <div
-                  style={{
-                    height: '6px',
-                    borderRadius: '3px',
-                    background: 'var(--color-cinza-escuro-2)',
-                    overflow: 'hidden'
-                  }}
-                >
+            {statusEnvio === 'enviando' && (
+              <div className="up-progress-wrapper" role="status" aria-live="polite">
+                <div className="up-progress-track">
                   <div
-                    style={{
-                      height: '100%',
-                      width: `${progresso}%`,
-                      background: 'var(--color-amarelo-principal)',
-                      borderRadius: '3px',
-                      transition: 'width 0.2s ease'
-                    }}
+                    className="up-progress-bar"
+                    style={{ width: `${progresso}%` }}
                   />
                 </div>
-                <p
-                  style={{
-                    textAlign: 'center',
-                    fontSize: '12px',
-                    marginTop: '0.4rem',
-                    color: 'var(--color-cinza-claro)'
-                  }}
-                >
+                <p className="up-progress-label">
                   Enviando arquivo(s)... {progresso}%
                 </p>
               </div>
             )}
-            {erro && <p className="up-modal-erro">{erro}</p>}
+            {statusEnvio === 'sucesso' && (
+              <div className="up-send-feedback up-send-feedback--sucesso" role="status">
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>Envio concluído! Iniciando análise musical...</span>
+              </div>
+            )}
+            {statusEnvio === 'erro' && erro && (
+              <div className="up-send-feedback up-send-feedback--erro" role="alert">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{erro}</span>
+              </div>
+            )}
 
             {/* Permite voltar à seleção sem perder arquivos ou instrumento */}
             <button
               type="button"
-              className="btn btn-ghost btn-full"
-              disabled={isSending}
+              className="btn btn-ghost btn-full up-modal-voltar-btn"
+              disabled={isSending || statusEnvio === 'sucesso'}
               onClick={() => {
                 setShowModal(false)
+                setStatusEnvio('ocioso')
                 setErro('')
               }}
-              style={{ marginBottom: '12px' }}
             >
               Voltar
             </button>
             <button
               type="button"
-              className="btn btn-primary btn-full"
-              disabled={isSending}
-              onClick={confirmar}
+              className={`btn btn-primary btn-full up-send-btn ${
+                !podeEnviar
+                  ? 'up-send-btn--desabilitado'
+                  : statusEnvio === 'enviando'
+                    ? 'up-send-btn--enviando'
+                    : statusEnvio === 'sucesso'
+                      ? 'up-send-btn--sucesso'
+                      : statusEnvio === 'erro'
+                        ? 'up-send-btn--erro'
+                        : ''
+              }`}
+              disabled={
+                !podeEnviar ||
+                isSending ||
+                statusEnvio === 'sucesso' ||
+                limiteAtingido ||
+                excedeLimiteComSelecao
+              }
+              aria-busy={statusEnvio === 'enviando'}
+              onClick={() => {
+                void confirmar()
+              }}
             >
-              {isSending ? 'Enviando...' : 'Ok'}
+              {statusEnvio === 'enviando' ? (
+                <>
+                  <Loader2 size={16} className="up-send-spinner" aria-hidden="true" />
+                  <span>Enviando... {progresso > 0 ? `${progresso}%` : ''}</span>
+                </>
+              ) : statusEnvio === 'sucesso' ? (
+                <>
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>Envio concluído!</span>
+                </>
+              ) : statusEnvio === 'erro' ? (
+                <>
+                  <RotateCcw size={16} aria-hidden="true" />
+                  <span>Tentar novamente</span>
+                </>
+              ) : (
+                <>
+                  <Upload size={16} aria-hidden="true" />
+                  <span>{files.length > 1 ? 'Enviar arquivos' : 'Enviar arquivo'}</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -415,36 +648,19 @@ function UploadPage(): React.JSX.Element {
       {/* RNF05: Indicador de carregamento durante o processamento do áudio */}
       {isProcessing && (
         <div className="loading-overlay">
-          <div className="up-modal" style={{ textAlign: 'center' }}>
+          <div className="up-modal up-processing-modal">
             <div className="loading-spinner" />
-            <h2 className="font-display up-modal-title" style={{ marginTop: '1rem', marginBottom: '0.5rem' }}>
+            <h2 className="font-display up-modal-title up-processing-title">
               Processando Áudio
             </h2>
-            <p style={{ color: 'var(--color-cinza-claro)', fontSize: '14px', marginBottom: '1.25rem' }}>
+            <p className="up-processing-desc">
               Extraindo tom, ritmo (BPM) e duração com precisão via librosa...
             </p>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                color: 'var(--color-amarelo-principal)',
-                fontSize: '13px',
-                fontWeight: 600
-              }}
-            >
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: 'var(--color-amarelo-principal)'
-                }}
-              />
+            <div className="up-processing-badge">
+              <span className="up-processing-dot" />
               Análise musical em andamento
             </div>
-            <div style={{ marginTop: '1.5rem' }}>
+            <div className="up-processing-cancel-wrapper">
               <button
                 type="button"
                 className="btn btn-ghost btn-full"
@@ -463,49 +679,24 @@ function UploadPage(): React.JSX.Element {
       {/* RF10: Exibição dos metadados extraídos (Tom, BPM, Duração) */}
       {showResultado && (
         <div className="loading-overlay">
-          <div className="up-modal" style={{ maxWidth: '520px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
-              <span style={{ fontSize: '1.6rem' }}>🎵</span>
+          <div className="up-modal up-result-modal">
+            <div className="up-result-header">
+              <span className="up-result-icon">🎵</span>
               <div>
-                <h2 className="font-display up-modal-title" style={{ margin: 0, fontSize: '1.4rem' }}>
+                <h2 className="font-display up-modal-title up-result-title">
                   Metadados Extraídos
                 </h2>
-                <p style={{ color: 'var(--color-cinza-claro)', fontSize: '13px', marginTop: '2px' }}>
+                <p className="up-result-subtitle">
                   Análise de áudio concluída com sucesso
                 </p>
               </div>
             </div>
 
-            <div className="up-modal-list" style={{ maxHeight: '48vh', gap: '1rem', marginBottom: '1rem' }}>
+            <div className="up-modal-list up-result-list">
               {faixasResult.map((faixa) => (
-                <div
-                  key={faixa.id_faixa}
-                  style={{
-                    backgroundColor: 'var(--color-cinza-escuro-2)',
-                    borderRadius: '12px',
-                    padding: '1rem',
-                    border: '1px solid var(--color-cinza-escuro-3)'
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '0.5rem'
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: 'var(--color-branco)',
-                        fontWeight: 700,
-                        fontSize: '14px',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        maxWidth: '70%'
-                      }}
-                    >
+                <div key={faixa.id_faixa} className="up-result-card">
+                  <div className="up-result-card-header">
+                    <span className="up-result-filename">
                       {faixa.nome_arquivo}
                     </span>
                     <span className={`status-pill ${faixa.status}`}>
@@ -518,7 +709,7 @@ function UploadPage(): React.JSX.Element {
                   </div>
 
                   {faixa.status === 'processado' ? (
-                    <div className="metadata-grid" style={{ margin: '0.75rem 0 0 0' }}>
+                    <div className="metadata-grid up-result-metadata-grid">
                       <div className="metadata-card">
                         <span className="metadata-icon">🎵</span>
                         <span className="metadata-label">Tom</span>
@@ -532,11 +723,13 @@ function UploadPage(): React.JSX.Element {
                       <div className="metadata-card">
                         <span className="metadata-icon">⏳</span>
                         <span className="metadata-label">Duração</span>
-                        <span className="metadata-value">{formatarDuracao(faixa.duracao_segundos)}</span>
+                        <span className="metadata-value">
+                          {formatarDuracao(faixa.duracao_segundos)}
+                        </span>
                       </div>
                     </div>
                   ) : (
-                    <p style={{ color: '#ff6b6b', fontSize: '13px', marginTop: '0.5rem' }}>
+                    <p className="up-result-error">
                       Não foi possível extrair os metadados deste áudio.
                     </p>
                   )}
@@ -544,31 +737,20 @@ function UploadPage(): React.JSX.Element {
               ))}
             </div>
 
-            <p
-              style={{
-                color: 'var(--color-cinza-claro)',
-                fontSize: '12px',
-                marginBottom: '1.25rem',
-                textAlign: 'center'
-              }}
-            >
-            Os acordes já foram identificados e os metadados musicais foram salvos.
+            <p className="up-result-footer-note">
+              Os acordes já foram identificados e os metadados musicais foram salvos.
             </p>
 
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div className="up-result-actions">
               <button
                 type="button"
-                className="btn btn-full"
-                style={{
-                  background: 'transparent',
-                  border: '1px solid var(--color-cinza-escuro-3)',
-                  color: 'var(--color-branco)'
-                }}
+                className="btn btn-full up-result-new-btn"
                 onClick={() => {
                   setShowResultado(false)
                   setFiles([])
                   setInstrumento(null)
                   setStep(1)
+                  void carregarContagemTranscricoes()
                 }}
               >
                 Novo Envio
